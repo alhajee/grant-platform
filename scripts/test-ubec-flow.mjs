@@ -133,7 +133,7 @@ try {
   fails(await act('es', 'release', { comment: 'x' }), 403, /Executive Secretary/);
   fails(await act('dpp', 'release', { comment: 'x' }), 403);
   fails(await act('chair', 'release'), 400, /comment/);
-  fails(await act('chair', 'approve', { comment: 'early' }), 409, /Release/);
+  fails(await act('chair', 'approve', { comment: 'early' }), 409, /Forward/);
   fails(await api('chair', path, { action: 'release', version: esView.plan.version, roundId: esView.round.id, comment: 'x' }, 'POST', false), 403, /portal/);
   ok(await act('chair', 'release', { comment: 'Checked the submission; please assess.' }));
   fails(await act('chair', 'release', { comment: 'again' }), 409);
@@ -289,7 +289,7 @@ try {
   // is carried forward to the chair; Sports goes straight back to the officer who assessed it.
   assert.equal(second.round.number, 2); assert.equal(second.round.status, 'reviewing'); assert.ok(second.flow.previousDecisions.some(d => d.pillar === 'sports' && d.decision === 'reject'));
   assert.deepEqual(second.flow.corrected, { sports: [String(sportsLine)] }, 'UBEC sees the rejected item as corrected (UBEC195)');
-  fails(await act('chair', 'release', { comment: 'Resubmission received.' }), 409, /already been released/);
+  fails(await act('chair', 'release', { comment: 'Resubmission received.' }), 409, /already been forwarded/);
   { const monitoring = second.flow.components.find(c => c.pillar === 'monitoring'); assert.equal(monitoring.stage, 'chair', 'accepted and unchanged: carried forward');
     assert.equal(second.flow.decisions.filter(d => d.pillar === 'monitoring' && d.decision === 'accept').length, 1, 'with its decision');
     assert.equal(second.flow.decisions.find(d => d.pillar === 'monitoring').carriedFrom, 1, 'marked as accepted in submission 1 (locked)'); }

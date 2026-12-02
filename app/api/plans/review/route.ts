@@ -35,6 +35,8 @@ import { aggregateReviewStatus, executiveChairmanProblem, readPillarReviews, rea
 import { readBeapChairSubmissionMode, readWorkflowSettings } from '@/lib/workflow-settings';
 import { userDepartmentsSql } from '@/lib/user-departments';
 import { holdsComponent } from '@/lib/component-access';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
+import { readPlanHolders } from '@/lib/plan-holders';
 
 const error = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 const command = z.object({ action: z.enum(['submit', 'request_changes', 'endorse', 'forward']), version: z.number().int().nonnegative(), comment: z.string().trim().max(5000).default(''), pillar: z.enum(implementedPillars).optional() }).strict();
@@ -55,6 +57,8 @@ export async function GET(request: NextRequest) {
       const submissions = (await db.query('SELECT number, created_at AS "createdAt" FROM plan_submissions WHERE plan_id = $1 ORDER BY number DESC', [plan.id])).rows;
       const events = (await db.query(`SELECT id, action, actor_name AS "actorName", actor_role AS "actorRole", comment, scope, submission_number AS "submissionNumber", created_at AS "createdAt" FROM plan_review_events WHERE plan_id = $1 ORDER BY id DESC`, [plan.id])).rows;
       const pillarReviews = await readPillarReviews(db, plan.id);
+      // UBEC276: who holds each component, for "Where the plan is".
+      const holders = await readPlanHolders(db, workspace.stateCode);
       const { mode: beapChairSubmissionMode, ubecMode: ubecSubmissionMode } = await readWorkflowSettings(db);
       const readiness = await readReadinessOptions(db), { documentsRequired, fullAllocation } = readiness, rules = readiness.rules!;
       // Cards and statuses follow the role/department ceiling; details follow the workflow stage (lib/stage-visibility.ts).
@@ -76,11 +80,12 @@ export async function GET(request: NextRequest) {
       const eccde = eccdeRequired && canViewWholeStatePlan(workspace) ? { ...eccdeShare(snapshot, rules.eccdePercent), problem: eccdeShareProblem(snapshot, rules.eccdePercent) } : null;
       const eccdeProblem = workspace.isBeapChair ? eccde?.problem ?? null : null;
       const chairRejection = pillarReviews.filter(r => r.status === 'beap_review').map(r => rejectionProblem(componentName(r.pillar), allOpen[r.pillar])).find(Boolean) ?? (pillarReviews.some(r => r.status === 'beap_review') ? ratProblem ?? eccdeProblem : null) ?? null;
-      return NextResponse.json({ visiblePillars, unfundedPillars: unfundedInSnapshot(snapshot), pillarReviews: pillarReviews.filter(review => ceiling.includes(review.pillar)), readyForExecutiveChairman: workspace.isBeapChair && !chairRejection && readyForExecutiveChairman(pillarReviews, snapshot, readiness), executiveChairmanProblem: workspace.isBeapChair ? executiveChairmanProblem(pillarReviews, snapshot, readiness) ?? chairRejection : null, ubecOpenRejections, readyForUbec: canViewWholeStatePlan(workspace) && readyForUbecSubmission(ubecSubmissionMode, pillarReviews, snapshot, readiness), fullAllocation, rules, financeProblem: canViewWholeStatePlan(workspace) && rules.financeHoldsUbec ? await readFinanceSendProblem(db, plan.id) : null, ratProblem, eccdeShare: eccde, eccdeShareProblem: eccdeProblem, plan, role: workspace.role, department: workspace.department, departments: workspace.departments, isBeapChair: workspace.isBeapChair, beapChairSubmissionMode, ubecSubmissionMode, documentsRequired, snapshot: visibleSnapshot(snapshot, visiblePillars), selectedSubmission, submissions: visibleSubmissions, events: visibleEvents }, { headers: { 'Cache-Control': 'no-store' } });
+      return NextResponse.json({ holders, visiblePillars, unfundedPillars: unfundedInSnapshot(snapshot), pillarReviews: pillarReviews.filter(review => ceiling.includes(review.pillar)), readyForExecutiveChairman: workspace.isBeapChair && !chairRejection && readyForExecutiveChairman(pillarReviews, snapshot, readiness), executiveChairmanProblem: workspace.isBeapChair ? executiveChairmanProblem(pillarReviews, snapshot, readiness) ?? chairRejection : null, ubecOpenRejections, readyForUbec: canViewWholeStatePlan(workspace) && readyForUbecSubmission(ubecSubmissionMode, pillarReviews, snapshot, readiness), fullAllocation, rules, financeProblem: canViewWholeStatePlan(workspace) && rules.financeHoldsUbec ? await readFinanceSendProblem(db, plan.id) : null, ratProblem, eccdeShare: eccde, eccdeShareProblem: eccdeProblem, plan, role: workspace.role, department: workspace.department, departments: workspace.departments, isBeapChair: workspace.isBeapChair, beapChairSubmissionMode, ubecSubmissionMode, documentsRequired, snapshot: visibleSnapshot(snapshot, visiblePillars), selectedSubmission, submissions: visibleSubmissions, events: visibleEvents }, { headers: { 'Cache-Control': 'no-store' } });
     });
   } catch (cause) { console.error('Review could not be loaded', cause); return error('Unable to load the review. Please try again.', 503); }
 }
 export async function POST(request: NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const workspace = await getWorkspaceState(request);
     if (!workspace) return error('Sign in to continue', 401);

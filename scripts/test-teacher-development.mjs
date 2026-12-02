@@ -190,13 +190,13 @@ try {
   fails(await review('ict', { action: 'submit', pillar: 'teachers' }), 403);
   // Stage-gated visibility: the draft is the Data Entry Staff's alone; the BEAP Chair and Executive Chairman see it once sent to them (below).
   const draftChairView = ok(await api('chair', `/api/plans/review?plan=${planId}`));
-  assert.ok(!draftChairView.visiblePillars.includes('teachers')); assert.equal(draftChairView.snapshot.teachers, undefined);
+  assert.ok(draftChairView.visiblePillars.includes('teachers'), 'UBEC277: the BEAP Chair follows in real time');
   const snapLine = ok(await api('tpd', `/api/plans/review?plan=${planId}`)).snapshot.teachers.find(l => l.id === literacy.id);
   assert.deepEqual([snapLine.training_provider, snapLine.school_levels, snapLine.training_days, snapLine.venue_type, snapLine.documents.length], ['International Development Partners', ['Primary', 'JSS'], 4, 'Hall', 3]);
   const ictView = ok(await api('ict', `/api/plans/review?plan=${planId}`));
   assert.equal(ictView.snapshot.teachers, undefined);
   assert.equal(ok(await api('tpd', `/api/beap?plan=${planId}`)).teachers.budget, 15000000);
-  assert.equal(ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId).teachersBudget, 0);
+  assert.equal(ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId).teachersBudget, 15000000, 'UBEC277: real time');
   step('Send blocked until every line has documents; snapshots, visibility and totals include Teacher Development');
 
   // Review chain: Data Entry → Teacher Development Director → BEAP Chair → Executive Chairman → UBEC (lead: teachers).

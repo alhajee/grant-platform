@@ -7,8 +7,10 @@ import { mutatePlan } from '@/lib/plan-mutations';
 import { readStageVisibility } from '@/lib/stage-visibility';
 import { planFormData,PlanInputError } from '@/lib/plan-upload';
 import { z } from 'zod';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 const error=(message:string,status=400)=>NextResponse.json({error:message},{status});
 export async function DELETE(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req);if(!user)return error('Sign in to remove documents',401);
   const plan=await resolveActionPlan(req,user.stateCode);if(!plan)return error('Plan not found',404);
@@ -22,6 +24,7 @@ export async function DELETE(req:NextRequest){
  }catch(cause){console.error(cause);return error('Unable to remove the document',503);}
 }
 export async function POST(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req);if(!user)return error('Sign in to upload documents',401);
   const plan=await resolveActionPlan(req,user.stateCode);if(!plan)return error('Plan not found',404);

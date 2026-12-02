@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getWorkspaceState } from '@/lib/workspace-state';
 import { getPostgres } from '@/lib/postgres';
 import { z } from 'zod';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 // Opening a plan's review marks its notifications as read; the bell reads /api/notifications.
 export async function POST(request: NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const user = await getWorkspaceState(request);
     if (!user) return NextResponse.json({ error: 'Sign in to continue' }, { status: 401 });

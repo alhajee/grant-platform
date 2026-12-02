@@ -2,7 +2,6 @@ import type { QueryResult, QueryResultRow } from 'pg';
 import { implementedPillars, type ImplementedPillar } from './beap-pillars';
 import { canViewComponent, isSupportViewer } from './subeb-access';
 import { normalizeDepartments, type DepartmentAccess } from './user-departments';
-import { holdsComponent } from './component-access';
 
 /**
  * Stage-gated visibility: a component's details (lines, amounts, schools, documents, comments) reach a reviewer
@@ -54,8 +53,10 @@ export function requiredLevel(user: StageViewer, pillar: ImplementedPillar): Sta
   if (user.role === 'Data Entry Staff') return 0;
   // UBEC217: the support departments follow every component in real time, from the first saved line.
   if (isSupportViewer({ role: user.role, departments: normalizeDepartments(user.departments ?? user.department) })) return 0;
-  if (user.role === 'Executive Chairman') return 3;
-  if (user.role === 'Director') return user.isBeapChair && !holdsComponent(user.departments ?? user.department, pillar) ? 2 : 1;
+  // UBEC277 (bug sheet 24): the BEAP Chair and the Executive Chairman follow every component in real time too, like the
+  // support departments; what they may do (send, comment, edit) still follows the stage.
+  if (user.role === 'Executive Chairman' || (user.role === 'Director' && user.isBeapChair)) return 0;
+  if (user.role === 'Director') return 1;
   return null;
 }
 

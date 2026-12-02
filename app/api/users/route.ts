@@ -26,8 +26,9 @@ export async function GET(request: NextRequest) {
     if (!actor) return fail('Sign in to manage users', 401);
     if (!canManageStateUsers(actor.role, actor.isBeapChair)) return fail('Only your Executive Chairman and BEAP Chair can manage users', 403);
     const all = (await getPostgres().query(`SELECT ${fields} FROM users WHERE state_code=$1 AND role=ANY($2::text[]) AND deleted_at IS NULL ORDER BY active DESC, full_name, id`, [actor.stateCode, subebRoles])).rows;
-    // The BEAP Chair sees themselves and the Data Entry Staff they manage
-    const users = actor.role === 'Director' ? all.filter(user => user.id === actor.userId || user.role === 'Data Entry Staff') : all;
+    // UBEC272 (bug sheet 24): the BEAP Chair sees every account of the state; they still edit only Data Entry Staff
+    // (`canManageRole`), so Directors and the Executive Chairman are listed read-only.
+    const users = all;
     return NextResponse.json({ users, actorId: actor.userId, role: actor.role, isBeapChair: actor.isBeapChair, department: actor.department, departments: actor.departments, stateName: stateDisplayName(actor.stateCode) }, { headers: noStore });
   } catch { return fail('Unable to load users. Please try again.', 503); }
 }

@@ -136,8 +136,8 @@ try {
 
   // Stage-gated: the M&E Director cannot download a draft's documents; the Required setting does not block sending without them.
   fails(await download('meDirector', qaDoc.id), 404);
-  fails(await download('chair', sbmcDoc.id), 404);
-  fails(await download('ec', tlmDoc.id), 404);
+  assert.equal((await download('chair', sbmcDoc.id)).status, 200, 'UBEC277: the BEAP Chair follows in real time');
+  assert.equal((await download('ec', tlmDoc.id)).status, 200, 'UBEC277: the Executive Chairman follows in real time');
   ok(await review('planning', { action: 'submit', pillar: 'planning' }));
   ok(await review('me', { action: 'submit', pillar: 'quality' }));
   ok(await download('meDirector', qaDoc.id));

@@ -9,6 +9,7 @@ import { readStageVisibility } from '@/lib/stage-visibility';
 import type { ImplementedPillar } from '@/lib/beap-pillars';
 import { planFormData, PlanInputError } from '@/lib/plan-upload';
 import { componentDocumentKinds, documentWorkstreams } from '@/lib/activity-plans';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 
 // Component documents (component_documents, migrations 036 and 070): the Supervision & Monitoring proforma invoices and
 // the ICT UBEC-SUBEB Connect waiver from UBEC HQ.
@@ -20,6 +21,7 @@ function validContent(ext:string,bytes:Buffer){
  return ext==='pdf'?bytes.subarray(0,5).toString()==='%PDF-':ext==='xls'?hex(8)==='d0cf11e0a1b11ae1':ext==='png'?hex(8)==='89504e470d0a1a0a':['jpg','jpeg'].includes(ext)?hex(3)==='ffd8ff':['docx','xlsx'].includes(ext)&&hex(4)==='504b0304';
 }
 export async function POST(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req);if(!user)return error('Sign in to upload documents',401);
   const plan=await resolveActionPlan(req,user.stateCode);if(!plan)return error('Plan not found',404);
@@ -38,6 +40,7 @@ export async function POST(req:NextRequest){
  }catch(cause){if(cause instanceof PlanInputError)return error(cause.message,cause.status);console.error(cause);return error('Unable to upload the document',503);}
 }
 export async function DELETE(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req);if(!user)return error('Sign in to remove documents',401);
   const plan=await resolveActionPlan(req,user.stateCode);if(!plan)return error('Plan not found',404);

@@ -14,6 +14,8 @@ const roleBadge: Record<string, string> = {
   'UBEC Oversight Director': 'role-oversight',
   'UBEC Assessment Officer': 'role-officer',
   'UBEC Department Reviewer': 'role-officer',
+  // UBEC275: reads one state's plans, so the eye like the Oversight Directors
+  'UBEC State Coordinator': 'role-oversight',
 };
 
 /** Whether the role has a badge. */

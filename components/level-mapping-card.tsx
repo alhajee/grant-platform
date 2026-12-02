@@ -16,13 +16,13 @@ const pct = (part: number, whole: number) => whole > 0 ? Math.round(part / whole
  * not school-specific, with every part labelled (amount and share) below it, so colour never carries the meaning alone.
  * How lines are shared out: lib/level-mapping.ts.
  */
-export function LevelMappingCard({ mapping, title = 'Spending by school level', description, className, eccde }: { mapping: LevelMapping | null | undefined; title?: string; description?: string; className?: string;
+export function LevelMappingCard({ mapping, title = 'Spending by Basic Education Level', description, className, eccde }: { mapping: LevelMapping | null | undefined; title?: string; description?: string; className?: string;
   /** UBEC231: the whole plan's ECCDE share while the 15% rule is on (plan page). */
   eccde?: (EccdeShare & { problem?: string | null }) | null }) {
   const total = mapping?.total ?? 0;
   return <Card className={['level-mapping', className].filter(Boolean).join(' ')}>
     <CardHeader><CardTitle><h2 className="level-mapping-title"><SchoolIcon aria-hidden="true" />{title}</h2></CardTitle>
-      <CardDescription>{description ?? 'Proposed budget for ECCDE, Primary, JSS and Others (not tied to a school level)'}</CardDescription>
+      <CardDescription>{description ?? 'Proposed budget for ECCDE, Primary, JSS and Others (not tied to a Basic Education Level)'}</CardDescription>
       {eccde && eccde.total > 0 && <Tooltip><TooltipTrigger asChild>
         <Badge variant="outline" className="level-mapping-eccde" data-met={eccde.met || undefined} tabIndex={0}>
           {eccde.met ? <CircleCheckIcon aria-hidden="true" /> : <CircleAlertIcon aria-hidden="true" />}ECCDE {eccde.percent}% · needs {eccde.required}%
@@ -37,7 +37,7 @@ export function LevelMappingCard({ mapping, title = 'Spending by school level', 
           </TooltipTrigger><TooltipContent><strong>{schoolLevelLabels[key]}</strong> · {nairaFormat.format(mapping[key])} · {pct(mapping[key], total)}%</TooltipContent></Tooltip>)}
         </div>
         <table className="level-mapping-table">
-          <thead className="sr-only"><tr><th>School level</th><th>Amount</th><th>Share</th></tr></thead>
+          <thead className="sr-only"><tr><th>Basic Education Level</th><th>Amount</th><th>Share</th></tr></thead>
           <tbody>{schoolLevelKeys.map(key => <tr key={key} data-empty={mapping[key] <= 0 || undefined}>
             <th scope="row"><i data-level={key} aria-hidden="true" />{schoolLevelLabels[key]}</th>
             <td title={nairaFormat.format(mapping[key])}>{compact.format(mapping[key])}</td>

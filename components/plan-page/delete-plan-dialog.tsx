@@ -39,7 +39,7 @@ export function DeletePlanButton({ planId, version, title, blockedReason }: Dele
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete the {title}?</AlertDialogTitle>
-          <AlertDialogDescription>Every component, line, school list, document, comment and review entry in this plan is deleted with it. This cannot be undone.</AlertDialogDescription>
+          <AlertDialogDescription>Every component, line, school list, document, comment and review entry in this plan goes with it. If it was a mistake, ask the UBEC administrator: deleted plans can be restored for 30 days.</AlertDialogDescription>
         </AlertDialogHeader>
         {problem && <p role="alert" className="text-sm text-destructive">{problem}</p>}
         <AlertDialogFooter>

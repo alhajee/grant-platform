@@ -9,6 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { FieldHelp } from '@/components/field-help';
+import { DocumentPreview } from '@/components/document-files';
 import { DeliverableGroupRow } from '@/components/infrastructure-package-details';
 import { maxDescriptionLength, quantityLabel, auditGaps, auditRowProblem, groupDeliverables, rowPhotoIds, type AuditGap, type InfraDocument, type InfrastructureInput, type SchoolFacts } from '@/lib/infrastructure-model';
 
@@ -73,15 +74,18 @@ function Head({ label, help, className }: { label: string; help?: string; classN
 
 function PhotoCell({ gap, input, photos, disabled }: { gap: AuditGap; input: InfrastructureInput; photos: AuditPhotos; disabled: boolean }) {
   const id = useId(), file = useRef<HTMLInputElement>(null);
+  // UBEC280 (bug sheet 24): a photo opens in the app's viewer instead of downloading.
+  const [viewing, setViewing] = useState<InfraDocument | null>(null);
   const attached = rowPhotoIds(input, photos.documents.map(d => d.id), gap.key).map(docId => photos.documents.find(d => d.id === docId)).filter((d): d is InfraDocument => !!d);
   if (gap.nonFunctional <= 0 && !attached.length) return <span className="text-muted-foreground">—</span>;
   return <div className="infra-audit-photos">
-    {attached.map(doc => <span key={doc.id} className="infra-audit-photo"><a href={'/api/infrastructure/documents?id=' + doc.id} title={doc.name}>{doc.name}</a>
+    {attached.map(doc => <span key={doc.id} className="infra-audit-photo"><a href={'/api/infrastructure/documents?id=' + doc.id} title={`View ${doc.name}`} onClick={event => { event.preventDefault(); setViewing(doc); }}>{doc.name}</a>
       {!disabled && <button type="button" aria-label={`Remove ${doc.name}`} onClick={() => photos.onRemove(doc.id)}><XIcon aria-hidden="true" /></button>}</span>)}
     {gap.nonFunctional > 0 && !disabled && <>
       <input ref={file} id={id} type="file" accept={photoAccept} multiple hidden onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; if (files.length) photos.onUpload(gap.key, files); }} />
       <Button type="button" size="sm" variant="outline" disabled={photos.busy} aria-label={`Attach photographic evidence: ${gap.label}`} onClick={() => file.current?.click()}><ImagePlusIcon data-icon="inline-start" />{attached.length ? 'Add' : 'Attach'}</Button>
     </>}
+    {viewing && <DocumentPreview document={{ ...viewing, url: '/api/infrastructure/documents?id=' + viewing.id }} onClose={() => setViewing(null)} />}
   </div>;
 }
 

@@ -12,8 +12,9 @@ import { nairaFormat } from './money-format';
  * Either side's amount can be named: the stored side names its own amount, the keeper side names its amount and the
  * stored side gets shared − that amount. The component editors show the split read-only.
  */
-export const setsBudgetSplits = (user: { role: string; isBeapChair?: boolean | null }) => user.role === 'Director' && user.isBeapChair === true;
-export const splitsByBeapChair = 'Only the BEAP Chair sets the budget splits'
+// UBEC281 (bug sheet 24): the Executive Chairman sets the splits too, like the BEAP Chair.
+export const setsBudgetSplits = (user: { role: string; isBeapChair?: boolean | null }) => (user.role === 'Director' && user.isBeapChair === true) || user.role === 'Executive Chairman';
+export const splitsByBeapChair = 'Only the BEAP Chair or the Executive Chairman sets the budget splits'
 export const splitSides = ['ict', 'teachers', 'tlm', 'infrastructure'] as const;
 export type SplitSide = typeof splitSides[number];
 export type BudgetPair = 'teachers-ict' | 'infrastructure-tlm';

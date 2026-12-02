@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CheckIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucide-react';
 import { toast } from 'sonner';
 import { SubebHeader } from '@/components/subeb-header';
+import { PriceListUpload } from '@/components/price-list-upload';
 import { CurrencyInput, unitCostDecimals } from '@/components/currency-input';
 import { NoItemsArt, UbecEmpty } from '@/components/empty-art/ubec-flow';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -83,7 +84,7 @@ export default function ProcurementPage() {
   const startEdit = (item: ProcurementItem) => { setFormError(''); setForm({ id: item.id, name: item.name, maker: item.maker, modelYear: item.modelYear ? String(item.modelYear) : '', description: item.description, unitPrice: item.unitPrice.toFixed(4) }); };
   return <div className="dashboard-page"><SubebHeader procurement /><main className="state-users-main">
     <div className="state-users-heading"><div><h1>Price list</h1><p>{data?.canEdit ? 'Things to be procured and their prices. Everyone in the state can pick approved items, and the price is filled in for them' : 'Things to be procured and their prices, kept by Procurement. Pick them when you add an item, and the price is filled in for you'}</p></div>
-      {data?.canEdit && <Button className="rounded-full" onClick={() => { setFormError(''); setForm(blank); }}><PlusIcon data-icon="inline-start" />Add item</Button>}</div>
+      {data?.canEdit && <div className="flex flex-wrap items-center gap-2"><PriceListUpload approves={data.canApprove} onAdded={load} /><Button className="rounded-full" onClick={() => { setFormError(''); setForm(blank); }}><PlusIcon data-icon="inline-start" />Add item</Button></div>}</div>
     {error && <Alert variant="destructive"><AlertTitle>Price list unavailable</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
     {data?.canApprove && pending > 0 && <Banner tone="warning" className="mb-4" title={`${pending} ${pending === 1 ? 'item waits' : 'items wait'} for your approval`}
       action={<Button size="sm" className="rounded-full" onClick={() => setOnlyPending(value => !value)}>{onlyPending ? 'Show all items' : 'Review them'}</Button>}>Only approved items can be picked in the plan</Banner>}
@@ -91,7 +92,7 @@ export default function ProcurementPage() {
     {!data && !error ? <Skeleton className="h-64 w-full rounded-2xl" /> : data && <Card>
       <CardHeader><CardTitle>Items <Badge variant="secondary">{data.items.length}</Badge></CardTitle><CardDescription>{data.canEdit ? 'Changing a price does not change items already saved in a plan' : 'Approved items you can pick when adding an item to buy'}</CardDescription>
         {data.items.length > 0 && <CardAction><InputGroup className="w-64 max-w-full"><InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon><InputGroupInput aria-label="Search the price list" placeholder="Search items…" value={search} onChange={e => setSearch(e.target.value)} /></InputGroup></CardAction>}</CardHeader>
-      <CardContent>{!data.items.length ? <UbecEmpty art={<NoItemsArt />} title="No items on the price list yet">{data.canEdit ? 'Add the things your state procures, with their prices' : 'Procurement has not added any approved items yet'}</UbecEmpty>
+      <CardContent>{!data.items.length ? <UbecEmpty art={<NoItemsArt />} title="No items on the price list yet">{data.canEdit ? 'Add the things your state procures, with their prices, one by one or from the template' : 'Procurement has not added any approved items yet'}</UbecEmpty>
         : !shown.length ? <p className="py-6 text-center text-sm text-muted-foreground">No item matches your search</p>
         : <Table><TableHeader><TableRow><TableHead className="w-12">SN</TableHead><TableHead>Item</TableHead><TableHead>Maker</TableHead><TableHead>Year</TableHead><TableHead>Description</TableHead><TableHead className="text-right">Amount</TableHead>{data.canEdit && <TableHead>Status</TableHead>}{data.canEdit && <TableHead className="text-right">Actions</TableHead>}</TableRow></TableHeader><TableBody>
         {shown.map((item, index) => <TableRow key={item.id}>

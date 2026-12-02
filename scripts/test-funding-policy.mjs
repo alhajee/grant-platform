@@ -10,11 +10,11 @@ assert.ok(['localhost','127.0.0.1'].includes(new URL(process.env.DATABASE_URL).h
 const db=new Client({connectionString:process.env.DATABASE_URL});await db.connect();
 const marker=`FP${Date.now()}`,password=crypto.randomUUID(),users={},policyIds=[];
 async function api(who,path,body,method=body?'POST':'GET'){
- const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(users[who]?.cookie?{Cookie:users[who].cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
+ const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json',Origin:base,...(users[who]?.cookie?{Cookie:users[who].cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
  return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
 function expect(r,status=200){assert.equal(r.status,status,JSON.stringify(r.data));return r.data;}
-async function createPlan(year){const form=new FormData();form.set('setup',JSON.stringify({planningYear:year,implementationYear:year,quarters:[1],stateLodgment:'100',otherFunding:'0'}));form.append('rat',ratFile,'assessment.xlsx');const r=await fetch(base+'/api/plans',{method:'POST',headers:{Cookie:users.chair.cookie},body:form});return expect({status:r.status,data:await r.json()},201).plan;}
+async function createPlan(year){const form=new FormData();form.set('setup',JSON.stringify({planningYear:year,implementationYear:year,quarters:[1],stateLodgment:'100',otherFunding:'0'}));form.append('rat',ratFile,'assessment.xlsx');const r=await fetch(base+'/api/plans',{method:'POST',headers:{Cookie:users.chair.cookie,Origin:base},body:form});return expect({status:r.status,data:await r.json()},201).plan;}
 try{
  for(const [key,role,department]of [['es','UBEC Executive Secretary',null],['reviewer','UBEC Assessment Officer','physical'],['chair','Executive Chairman',null],['director','Director','physical'],['officer','Data Entry Staff','physical'],['other','Director','academic']]){
   const email=`${key}.${marker.toLowerCase()}@test.local`;const id=(await db.query('INSERT INTO users(full_name,email,role,department,state_code,password_hash) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[`Test ${key}`,email,role,department,marker,hashSync(password,4)])).rows[0].id;

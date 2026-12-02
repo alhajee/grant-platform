@@ -66,8 +66,8 @@ try {
   fails(await api('ec', url(), line(1, 100)), 403);
   const empty = ok(await api('prs', url()));
   assert.deepEqual(empty.lines, []); assert.equal(empty.canEdit, true);
-  // Stage-gated visibility: the Executive Chairman reads it only once it has been sent to them (below).
-  fails(await api('ec', url()), 403, /not been sent to you/);
+  // UBEC277: the Executive Chairman follows every component in real time (read-only).
+  ok(await api('ec', url()));
   step('Planning editor: department access for Data Entry, other departments refused, Executive Chairman refused until it reaches them');
 
   // Line form: description, quantity, implementation strategy, target group, unit cost; six activities.
@@ -106,11 +106,11 @@ try {
   assert.ok(!qaView.visiblePillars.includes('planning')); assert.equal(qaView.snapshot.planning, undefined);
   // Stage-gated visibility: the BEAP Chair and Executive Chairman see the draft's status only.
   const draftChairView = ok(await api('chair', `/api/plans/review?plan=${planId}`));
-  assert.ok(!draftChairView.visiblePillars.includes('planning')); assert.equal(draftChairView.snapshot.planning, undefined);
+  assert.ok(draftChairView.visiblePillars.includes('planning'), 'UBEC277: the BEAP Chair follows in real time');
   assert.equal(ok(await api('prs', `/api/plans/review?plan=${planId}`)).snapshot.planning.length, 5);
   const overview = ok(await api('prs', `/api/beap?plan=${planId}`));
   assert.equal(overview.planning.lineCount, 5); assert.ok(overview.editablePillars.includes('planning'));
-  assert.equal(ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId).planningBudget, 0);
+  assert.ok(ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId).planningBudget > 0, 'UBEC277: real time');
   const listed = ok(await api('prs', '/api/plans')).plans.find(p => p.id === planId);
   assert.equal(listed.planningBudget, 6000000 + 3 * 1000000 + 500000);
   step('Snapshots, department visibility, overview and /api/plans planningBudget');
@@ -133,7 +133,7 @@ try {
   ok(await review('prsDirector', { action: 'endorse', pillar: 'planning' }));
   const chairView = ok(await api('chair', `/api/plans/review?plan=${planId}`));
   assert.ok(chairView.visiblePillars.includes('planning')); assert.equal(chairView.snapshot.planning.length, 5);
-  fails(await api('ec', url()), 403, /not been sent to you/);
+  ok(await api('ec', url())); // UBEC277: real time
   ok(await review('chair', { action: 'forward', pillar: 'planning' }));
   ok(await api('ec', url()));
   assert.equal(ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId).planningBudget, 6000000 + 3 * 1000000 + 500000);

@@ -10,7 +10,7 @@ const db = new Client({connectionString:process.env.DATABASE_URL});
 const marker = `PC${Date.now()}`, states = [marker,`${marker}B`];
 const accounts = {}, password = crypto.randomUUID();
 async function api(who,path,body,method=body?'POST':'GET') {
-  const r = await fetch(base+path,{method,headers:{'Content-Type':'application/json',...(accounts[who]?.cookie?{Cookie:accounts[who].cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const r = await fetch(base+path,{method,headers:{'Content-Type':'application/json',Origin:base,...(accounts[who]?.cookie?{Cookie:accounts[who].cookie}:{})},...(body?{body:JSON.stringify(body)}:{})});
   return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]};
 }
 function ok(result,status=200) {assert.equal(result.status,status,JSON.stringify(result.data));return result.data;}
@@ -25,7 +25,7 @@ const createPlan=async (who,year=2026,splits=null)=>{
   if(splits)body.set('splits',JSON.stringify(splits));
   body.set('setup',JSON.stringify({planningYear:year,implementationYear:year,quarters:[1],stateLodgment:'100.25',otherFunding:'0'}));
   body.append('rat',new Blob([rat]),'assessment.xlsx');
-  const response=await fetch(base+'/api/plans',{method:'POST',headers:accounts[who]?.cookie?{Cookie:accounts[who].cookie}:{},body});
+  const response=await fetch(base+'/api/plans',{method:'POST',headers:{Origin:base,...(accounts[who]?.cookie?{Cookie:accounts[who].cookie}:{})},body});
   return {status:response.status,data:await response.json()};
 };
 await db.connect();

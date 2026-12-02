@@ -37,7 +37,7 @@ export function SharedBudgetPanel({ side, plan, proposed, partnerProposed, canEd
   return <div className="ict-allocation-summary">
     <BudgetSplitBar side={side} plan={plan} />
     {unfunded && <Alert className="split-unfunded basis-full"><AlertTitle>No allocation for {name}</AlertTitle><AlertDescription>{noAllocationDetail(side)}</AlertDescription></Alert>}
-    {!canEdit && <p className="text-xs text-muted-foreground">Set by the BEAP Chair</p>}
+    {!canEdit && <p className="text-xs text-muted-foreground">Set by the BEAP Chair or Executive Chairman</p>}
     {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Adjust split</Button>}
     {dialog}
   </div>;

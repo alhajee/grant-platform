@@ -3,7 +3,7 @@ import { readRatReview } from './rat-review-db';
 import { readCorrections } from './ubec-corrections-db';
 import { implementedPillars, type ImplementedPillar } from './beap-pillars';
 import type { Snapshot } from './plan-review';
-import { activePillars, componentDepartments, holdsUbecChair, ubecChairSql, isComponentDepartment, isOversightDepartment, oversightIds, pillarDepartments, ubecRoles, type UbecRound, oversightList } from './ubec';
+import { activePillars, componentDepartments, holdsUbecChair, readsOnlyUbec, ubecChairSql, isComponentDepartment, isOversightDepartment, oversightIds, pillarDepartments, ubecRoles, type UbecRound, oversightList } from './ubec';
 import { componentAmount, componentItems, decisionCounts, superAdminRole, type FlowAbilities, type FlowComponent, type ItemDecision, type ObserverAssignment, type OfficerAssignment, type OversightReview, type UbecFlow } from './ubec-flow';
 import { readDefaultOfficers } from './ubec-officer-limits';
 import { readPlatformRules } from './platform-rules-db';
@@ -17,6 +17,14 @@ export const openRoundStatuses = ['received', 'reviewing'];
 
 /** The viewer sees every component of every round (read-only for the ES). */
 export const seesEverything = (viewer: { role: string; chair?: boolean }) => viewer.role === ubecRoles.es || holdsUbecChair(viewer) || viewer.role === superAdminRole;
+
+/**
+ * UBEC275: SQL condition: the user `userId` is an active UBEC State Coordinator of the state whose plan round `round`
+ * belongs to. They then see every component of every round of that state's plans, read-only (like the ES, one state).
+ */
+export const coordinatorSeesSql = (round: string, userId: string) =>
+  `EXISTS(SELECT 1 FROM users su JOIN action_plans sp ON sp.state_code=su.coordinator_state JOIN ubec_rounds sr ON sr.plan_id=sp.id
+    WHERE su.id=${userId} AND su.active AND su.role='${ubecRoles.coordinator}' AND sr.id=${round}.id)`;
 
 /**
  * SQL condition: the UBEC viewer may see component `pillar` (SQL expression; NULL = any component) of round `r`.
@@ -38,6 +46,7 @@ export function ubecSeesPillarSql(round: string, pillar: string, role: string, u
   // UBEC241: a Director flagged as UBEC BEAP Chair sees everything, like the chair.
   return `(${role} IN ('${ubecRoles.es}','${ubecRoles.chair}')
     OR EXISTS(SELECT 1 FROM users cu WHERE cu.id=${userId} AND cu.active AND ${ubecChairSql('cu')})${anyUnit}
+    OR (${role}='${ubecRoles.coordinator}' AND ${coordinatorSeesSql(round, userId)})
     OR (${role}='${ubecRoles.director}' AND (EXISTS(SELECT 1 FROM ubec_round_components rc WHERE rc.round_id=${round}.id AND ${match} AND rc.department=${department})
       OR EXISTS(SELECT 1 FROM ubec_assignments la WHERE la.round_id=${round}.id AND (${pillar} IS NULL OR la.pillar=${pillar}) AND la.department=${department})))
     OR (${role} IN ('${ubecRoles.oversight}','${ubecRoles.officer}') AND ${department} IN (${oversightUnits}) AND ${released})
@@ -53,6 +62,8 @@ export async function readViewerRounds(db: Db, planId: number | string, viewer: 
 /** Components of `round` the viewer sees (stage-gated). */
 export async function viewerPillars(db: Db, round: UbecRound, viewer: UbecViewer, { wide = true } = {}): Promise<ImplementedPillar[]> {
   if (seesEverything(viewer)) return activePillars(round.snapshot);
+  // UBEC275: a State Coordinator sees the whole round of their own state's plan, nothing of other states.
+  if (viewer.role === ubecRoles.coordinator) return (await db.query(`SELECT 1 FROM (SELECT $1::int AS id) AS r WHERE ${coordinatorSeesSql('r', '$2::int')}`, [round.id, viewer.id])).rowCount ? activePillars(round.snapshot) : [];
   const rows = (await db.query<{ pillar: ImplementedPillar }>(`SELECT p.pillar FROM unnest($5::text[]) AS p(pillar), (SELECT $1::int AS id) AS r WHERE ${ubecSeesPillarSql('r', 'p.pillar', '$2::text', '$3::int', '$4::text', { wide })}`, [round.id, viewer.role, viewer.id, viewer.department, implementedPillars])).rows;
   return implementedPillars.filter(pillar => rows.some(row => row.pillar === pillar));
 }
@@ -199,7 +210,7 @@ export async function readFlow(db: Db, round: UbecRound, latest: boolean, viewer
   return {
     releasedAt: iso(round.released_at ?? null), releasedByName: round.released_by_name ?? null, releaseComment: round.release_comment ?? '',
     components, decisions: allDecisions.filter(d => visible.includes(d.pillar)), previousDecisions, corrected,
-    abilities: viewer.role === ubecRoles.es ? flowAbilities({ ...viewer, role: '' }, round, latest, components) : flowAbilities(viewer, round, latest, all.filter(c => visible.includes(c.pillar))),
+    abilities: readsOnlyUbec(viewer.role) ? flowAbilities({ ...viewer, role: '' }, round, latest, components) : flowAbilities(viewer, round, latest, all.filter(c => visible.includes(c.pillar))),
     officers: departmentOfficers, defaultOfficers, viewerId: viewer.id, validationReportRequired: rules.validationReportRequired, oversightCommentsHold: rules.oversightCommentsHoldApproval, ratRejectionHolds: rules.ratRejectionHoldsApproval,
     allArrived: all.length > 0 && all.every(c => c.stage === 'chair'), approvable: approvableComponents(all) && !(rules.oversightCommentsHoldApproval && openOversightComments) && !(rules.ratRejectionHoldsApproval && ratReview?.decision === 'reject'), openOversightComments, ratReview,
   };

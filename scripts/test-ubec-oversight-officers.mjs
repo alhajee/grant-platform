@@ -79,7 +79,7 @@ try {
   assert.deepEqual((await view('audit')).flow.abilities.comment, ['monitoring']);
   const earlyThread = ok(await api('finOff', comments, { sheet: 'monitoring', rowRef: line, columnId: null, body: 'FINANCE OFFICER: early note' }), 201).id;
   ok(await api('finOff', comments, { id: earlyThread, action: 'edit', body: 'FINANCE OFFICER: early note, edited' }, 'PATCH'));
-  ok(await api('chair', comments, { id: earlyThread, action: 'resolve' }, 'PATCH'));
+  ok(await api('finOff', comments, { id: earlyThread, action: 'resolve' }, 'PATCH'));
   // UBEC270: the Oversight Director assigns officers to the whole plan from release; they get it in their queue.
   const planTeam = `/api/ubec/oversight-officers${q}`, roundId = (await view('chair')).round.id;
   const dash = async who => ok(await api(who, '/api/ubec/dashboard'));
@@ -97,7 +97,7 @@ try {
   assert.ok((await dash('auditOff2')).queue.some(i => i.planId === planId && i.kind === 'observe'), 'the plan is in the officer\'s queue');
   assert.ok(!(await dash('audit')).queue.some(i => i.planId === planId && i.kind === 'assign'), 'the Director is no longer asked');
   const planThread = ok(await api('auditOff2', comments, { sheet: 'monitoring', rowRef: line, columnId: 'amount', body: 'AUDIT OFFICER 2: plan-wide note' }), 201).id;
-  ok(await api('chair', comments, { id: planThread, action: 'resolve' }, 'PATCH'));
+  ok(await api('auditOff2', comments, { id: planThread, action: 'resolve' }, 'PATCH'));
   ok(await api('audit', planTeam, { action: 'unassign', roundId, officerId: users.auditOff2 }));
   fails(await api('audit', planTeam, { action: 'unassign', roundId, officerId: users.auditOff2 }), 404);
   step('UBEC270: an Oversight Director assigns their officers to the whole plan; the officer sees it in their queue and comments');
@@ -175,7 +175,7 @@ try {
   assert.equal((await view('chair')).flow.approvable, false, 'needed before approval again');
   step('the Oversight Department marks its observation for implementation: still open, no longer holds approval (and can undo it)');
 
-  ok(await api('dpp', comments, { id: thread, action: 'resolve' }, 'PATCH'));
+  ok(await api('auditOff1', comments, { id: thread, action: 'resolve' }, 'PATCH'));
   assert.equal((await view('chair')).flow.approvable, true);
   ok(await act('chair', 'approve', { comment: 'Approved by UBEC.' }));
   step('once the comment is resolved the plan is approved');

@@ -22,9 +22,16 @@ const addedLater = new Set(['price_item_id', 'strategy']);
 // working plan '12.5000' (UBEC238). Compared as canonical amounts so widening the columns never counts as a correction.
 const moneyKeys = new Set(['unit_cost', 'total_cost', 'unit_price', 'total']);
 const canonicalMoney = (value: unknown) => (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value)) || typeof value === 'number' ? fromMinor(toMinor(value as string | number)) : value;
+// UBEC284 (migration 111) renamed two Debate programme components; an earlier round's old name is the same item. Kept in
+// step with `renamedDebateSubActivities` in lib/sports.ts (not imported: this file loads in Node tests without a bundler).
+const renamedActivities: Readonly<Record<string, string>> = {
+  'BESLP Resources and Materials': 'Basic Education School Literacy Program Resources and Materials',
+  'Verification, Assessment, Reporting and Administration': 'Verification and Assessment',
+};
+const canonicalActivity = (value: unknown) => typeof value === 'string' ? renamedActivities[value] ?? value : value;
 function stable(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(stable);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Row).filter(([key, v]) => !volatile.has(key) && !(addedLater.has(key) && (v == null || v === ''))).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, moneyKeys.has(key) ? canonicalMoney(v) : key === 'school' && v && typeof v === 'object' ? (v as Row).id : stable(v)]));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value as Row).filter(([key, v]) => !volatile.has(key) && !(addedLater.has(key) && (v == null || v === ''))).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, moneyKeys.has(key) ? canonicalMoney(v) : key === 'activity_type' ? canonicalActivity(v) : key === 'school' && v && typeof v === 'object' ? (v as Row).id : stable(v)]));
   return value;
 }
 

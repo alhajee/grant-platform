@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
       const setup = round?.snapshot.setup;
       const fundingTotal = setup?.fundingTotal != null ? Number(setup.fundingTotal) : null;
       return NextResponse.json({
-        canSubmit, ubecMode, plan: { ...plan, stateName: stateDisplayName(plan.state_code) }, user: { name: user.name, role: user.role, department: user.department, chair: viewer.chair }, role: user.role, department: user.department, chair: viewer.chair,
+        canSubmit, ubecMode, plan: { ...plan, stateName: stateDisplayName(plan.state_code) }, user: { name: user.name, role: user.role, department: user.department, chair: viewer.chair, coordinatorState: user.coordinatorState ?? null }, role: user.role, department: user.department, chair: viewer.chair,
         rounds: rounds.map(r => ({ id: r.id, plan_id: r.plan_id, number: r.number, state_submission: r.state_submission, status: r.status, submitted_at: r.submitted_at, decision: r.decision, decided_at: r.decided_at, released_at: r.released_at })),
         round: round ? { ...round, snapshot } : null, assignments, flow, events, fundingTotal,
         // UBEC132: the Executive Chairman's signature and cover letter sent with this round.
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
       const user = await readActor(db, session);
       if (!user) return error('Session expired', 401);
       // UBEC241: the chair steps are taken by the UBEC BEAP Chair or a Director holding the chair duty.
-      if (input.action === 'submit' ? user.role !== 'Executive Chairman' : !user.chair) return error(user.role === ubecRoles.es ? 'The UBEC Executive Secretary oversees the review and does not take workflow actions' : 'You do not have permission for this action', 403);
+      if (input.action === 'submit' ? user.role !== 'Executive Chairman' : !user.chair) return error(user.role === ubecRoles.es || user.role === ubecRoles.coordinator ? `The ${user.role} oversees the review and does not take workflow actions` : 'You do not have permission for this action', 403);
       const userState = (await db.query<{ state_code: string }>('SELECT state_code FROM users WHERE id=$1', [user.id])).rows[0].state_code;
       const plan = (await db.query('SELECT * FROM action_plans WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!plan || (input.action === 'submit' && plan.state_code !== userState)) return error('Plan not found', 404);
@@ -144,7 +144,7 @@ export async function POST(request: NextRequest) {
       } else {
         if (!round || round.id !== input.roundId || !['received', 'reviewing'].includes(round.status)) return error('This submission is no longer open for review', 409);
         if (input.action === 'release') {
-          if (round.status !== 'received') return error('This submission has already been released to the departments', 409);
+          if (round.status !== 'received') return error('This submission has already been forwarded to the departments', 409);
           if (!input.comment) return error('Enter your comment before releasing the plan to the UBEC departments');
           const rows = releaseRows(round.snapshot);
           if (!rows.length) return error('This submission has no components to review', 409);
@@ -153,7 +153,7 @@ export async function POST(request: NextRequest) {
           await db.query("UPDATE ubec_rounds SET status='reviewing',released_at=NOW(),released_by_name=$1,release_comment=$2 WHERE id=$3", [user.full_name, input.comment, round.id]);
           status = 'ubec_review';
         } else {
-          if (round.status !== 'reviewing') return error('Release the plan to the UBEC departments first', 409);
+          if (round.status !== 'reviewing') return error('Forward the plan to the UBEC departments first', 409);
           if (!input.comment) return error('Enter the decision and consolidated feedback');
           const decisions = await readDecisions(db, round.id);
           const components = await readRoundComponents(db, round, decisions);

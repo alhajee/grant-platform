@@ -229,8 +229,8 @@ try {
   const download = await api('ict', `/api/activities/line-documents?id=${specDoc.id}`);
   assert.equal(download.status, 200); assert.equal(download.headers.get('content-type'), 'application/pdf'); assert.deepEqual(download.bytes, pdf);
   fails(await api('qa', `/api/activities/line-documents?id=${specDoc.id}`), 404);
-  // Stage-gated visibility: the Executive Chairman downloads only once ICT has been sent to them (checked below).
-  fails(await api('ec', `/api/activities/line-documents?id=${specDoc.id}`), 404);
+  // UBEC277: the Executive Chairman follows ICT in real time.
+  assert.equal((await api('ec', `/api/activities/line-documents?id=${specDoc.id}`)).status, 200);
   step('ICT line documents: PDF/XLSX accepted; PNG, fake PDF, non-workbook XLSX and DOCX refused; access by component and workflow stage');
 
   // UBEC-SUBEB Connect (UBEC123): ICT says whether the state already has it; if so a UBEC HQ waiver replaces the
@@ -272,14 +272,13 @@ try {
   // Snapshots, visibility and overview.
   // Stage-gated visibility: neither component has been sent to the BEAP Chair or Executive Chairman yet.
   const draftChairView = ok(await api('chair', `/api/plans/review?plan=${planId}`));
-  assert.ok(['quality', 'ict'].every(p => !draftChairView.visiblePillars.includes(p) && draftChairView.pillarReviews.some(r => r.pillar === p)));
-  assert.equal(draftChairView.snapshot.ict, undefined); assert.equal(draftChairView.plan.ictAllocation, '40000000.00'); // UBEC228: rescaled with the larger envelope
+  assert.ok(['quality', 'ict'].every(p => draftChairView.visiblePillars.includes(p) && draftChairView.pillarReviews.some(r => r.pillar === p)), 'UBEC277: real time'); assert.equal(draftChairView.plan.ictAllocation, '40000000.00'); // UBEC228: rescaled with the larger envelope
   const qaView = ok(await api('qa', `/api/plans/review?plan=${planId}`));
   assert.deepEqual(qaView.visiblePillars, ['quality']); assert.equal(qaView.snapshot.ict, undefined);
   const overview = ok(await api('ict', `/api/beap?plan=${planId}`));
   assert.equal(overview.ict.schoolCount, 2); assert.ok(overview.editablePillars.includes('ict'));
   const draftPlans = ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId);
-  assert.equal(draftPlans.qualityBudget, 0); assert.equal(draftPlans.ictBudget, 0);
+  assert.ok(draftPlans.qualityBudget > 0 && draftPlans.ictBudget > 0, 'UBEC277: real time');
   const qaPlans = ok(await api('qa', '/api/plans')).plans.find(p => p.id === planId);
   assert.equal(qaPlans.qualityBudget, 10000000 + 1000000 + 6 * 100000); assert.equal(qaPlans.ictBudget, 0);
   step('Department visibility before sending: Data Entry sees its own component; the BEAP Chair and Executive Chairman see statuses only; overview and dashboard totals');
@@ -304,7 +303,7 @@ try {
   assert.equal(chairView.snapshot.ict.find(l => l.id === dlc.id).documents[0].id, boq.id);
   assert.equal(chairView.snapshot.ict.find(l => l.id === smart.id).schools[0].name, 'QI Smart School A');
   assert.equal(chairView.snapshot.quality.find(l => l.id === equipment.id).equipment_type, 'Hilux');
-  fails(await api('ec', `/api/activities/line-documents?id=${specDoc.id}`), 404);
+  assert.equal((await api('ec', `/api/activities/line-documents?id=${specDoc.id}`)).status, 200); // UBEC277
   for (const pillar of ['quality', 'ict']) ok(await review('chair', { action: 'forward', pillar }));
   ok(await api('ec', `/api/activities/line-documents?id=${specDoc.id}`));
   const plans = ok(await api('ec', '/api/plans')).plans.find(p => p.id === planId);

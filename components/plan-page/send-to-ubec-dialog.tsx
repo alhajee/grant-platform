@@ -104,7 +104,7 @@ export function SendToUbecDialog({ planId, review, open, openUbecComments, onClo
 
   return <Dialog open={open} onOpenChange={next => { if (!next && !saving) onClose(); }}>
     <DialogContent variant="inset-footer" className="sm:max-w-xl" showCloseButton={!saving} onEscapeKeyDown={event => step.escape(event, saving)} onInteractOutside={event => { if (saving) event.preventDefault(); }}>
-      {step.confirming ? <ConfirmStep title={`${status?.returned ? 'Resubmit' : 'Send'} the ${planPeriod(review.plan)} BEAP to UBEC?`} description="The UBEC BEAP Chair is notified and releases it to the UBEC departments for assessment"
+      {step.confirming ? <ConfirmStep title={`${status?.returned ? 'Resubmit' : 'Send'} the ${planPeriod(review.plan)} BEAP to UBEC?`} description="The UBEC BEAP Chair is notified and forwards it to the UBEC departments for assessment"
         facts={summary.facts} notes={summary.notes} comment={comment} commentLabel={status?.returned ? 'Response to UBEC feedback' : 'Your comment'} confirmLabel={status?.returned ? 'Yes, resubmit to UBEC' : 'Yes, send to UBEC'}
         saving={saving} error={error} bodyClassName="px-4 pb-5" onBack={() => { setError(''); step.back(); }} onConfirm={() => void send()} /> : <>
       <DialogHeader className={step.commentStepClass}>

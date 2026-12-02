@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
+import { clientIp } from '@/lib/client-ip';
 import { getPostgres } from '@/lib/postgres';
 import { isSameRequestOrigin } from '@/lib/request-origin';
 import { mailConfigured, sendMail } from '@/lib/mailer';
@@ -7,7 +8,6 @@ import { appBaseUrl, hashResetToken, newResetToken, resetEmail, resetRequestsPer
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const input = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
-const requestIp = (request: NextRequest) => request.headers.get('x-forwarded-for')?.split(',')[0]?.trim().slice(0, 64) ?? '';
 
 /**
  * "Forgot password": emails a one-time reset link (lib/password-reset.ts). The reply is the same whether or not an
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const parsed = input.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return json({ error: 'Enter your email address' }, 400);
     const reply = json({ ok: true, emailReady: mailConfigured() });
-    const db = getPostgres(), ip = requestIp(request);
+    const db = getPostgres(), ip = clientIp(request);
     const user = (await db.query<{ id: number; full_name: string }>('SELECT id, full_name FROM users WHERE email=$1 AND active', [parsed.data.email])).rows[0];
     if (!user) return reply;
     const recent = (await db.query<{ account: number; address: number }>(

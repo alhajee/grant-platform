@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPostgres } from '@/lib/postgres';
 import { getWorkspaceState } from '@/lib/workspace-state';
 import { isSameRequestOrigin } from '@/lib/request-origin';
-import { isOversightDepartment, isUbec, ubecRoles, type UbecRound } from '@/lib/ubec';
+import { isOversightDepartment, isUbec, readsOnlyUbec, ubecRoles, type UbecRound } from '@/lib/ubec';
 import { implementedPillars } from '@/lib/beap-pillars';
 import { commentColumns, commentPatchSchema, createCommentSchema, sheetPillar, sheetRows, targetLabel, ubecAbilities } from '@/lib/plan-comments';
 import { readOwnRoundComment, readRoundRoot, readRoundRows, readViewerRounds, roundCellTaken, roundCutoff, roundOpen, toThreads, viewerPillars, type Db } from '@/lib/ubec-comments';
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
       // UBEC149: on components outside their own work, units leave observative comments: start and reply only.
       const own = await viewerPillars(db, round, viewer, { wide: false });
       const closed = open ? await observationsRecorded(db, round, { id: user.userId, role: user.role, department: user.department }) : new Set<string>();
-      const abilities = Object.fromEntries(implementedPillars.filter(p => pillars.includes(p)).map(p => { const a = { ...ubecAbilities(true, open, user.role), edit: open && user.role !== ubecRoles.es && !closed.has(p) }; return [p, own.includes(p) ? a : { ...a, resolveAny: false, reopen: false }]; }));
+      const abilities = Object.fromEntries(implementedPillars.filter(p => pillars.includes(p)).map(p => { const a = { ...ubecAbilities(true, open, user.role), edit: open && !readsOnlyUbec(user.role) && !closed.has(p) }; return [p, own.includes(p) ? a : { ...a, resolveAny: false, reopen: false }]; }));
       const threads = toThreads(rows, user.userId, round.snapshot, { cutoff, withSharing: true });
       const markable = open ? await implementationMarkable(db, threads.filter(t => !t.resolvedAt).map(t => t.id), { id: user.userId, role: user.role, department: user.department }) : new Set<number>();
       return NextResponse.json({ threads: threads.map(t => markable.has(t.id) ? { ...t, canMarkImplementation: true } : t), locked: !open, abilities, scope: 'ubec', roundId: round.id }, { headers: noStore });
@@ -67,7 +67,7 @@ async function withOpenRound(request: NextRequest, run: (db: Db, context: Contex
   if (!planId || Number.isNaN(selected)) return error('Choose a valid plan');
   return getPostgres().transaction(async db => {
     const actor = (await db.query<Actor>('SELECT id, role, department, display_name AS full_name FROM users WHERE id=$1 AND active AND session_version=$2 FOR SHARE', [session.userId, session.sessionVersion])).rows[0];
-    if (!actor || !isUbec(actor.role) || actor.role === ubecRoles.es) return error(actor?.role === ubecRoles.es ? 'The UBEC Executive Secretary has read-only access to comments' : 'You do not have permission for this action', 403);
+    if (!actor || !isUbec(actor.role) || readsOnlyUbec(actor.role)) return error(actor && readsOnlyUbec(actor.role) ? `The ${actor.role} has read-only access to comments` : 'You do not have permission for this action', 403);
     // FOR SHARE serialises with the ES decision, which locks the plan FOR UPDATE.
     if (!(await db.query('SELECT 1 FROM action_plans WHERE id=$1 FOR SHARE', [planId])).rowCount) return error('Plan not found', 404);
     const round = (await readViewerRounds(db, planId, actor))[0];
@@ -138,6 +138,8 @@ export async function PATCH(request: NextRequest) {
       if (!own.includes(root.pillar) && (input.action === 'reopen' || root.author_id !== actor.id)) return error('Only the component\'s own unit resolves or reopens its comments. Your observations are for information', 403);
       if (input.action === 'resolve') {
         if (root.resolved_at) return error('This comment is already resolved', 409);
+        // UBEC286 (bug sheet 24): only the person who made the comment resolves it.
+        if (root.author_id !== actor.id) return error('Only the person who made this comment resolves it', 403);
         await db.query('UPDATE plan_comments SET resolved_at=NOW(), resolved_by_name=$1 WHERE id=$2', [actor.full_name, root.id]);
       } else {
         if (!root.resolved_at) return error('This comment is already open', 409);

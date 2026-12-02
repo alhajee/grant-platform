@@ -101,7 +101,7 @@ try {
   assert.equal(download.status, 200); assert.equal(download.headers.get('content-type'), 'application/pdf'); assert.deepEqual(download.bytes, pdf);
   fails(await api('academic', `/api/activities/documents?id=${firstDoc.id}`), 404);
   // Stage-gated visibility: a draft's documents stay with its Data Entry Staff (the Executive Chairman downloads after Monitoring reaches them, below).
-  fails(await api('ec', `/api/activities/documents?id=${firstDoc.id}`), 404);
+  assert.equal((await api('ec', `/api/activities/documents?id=${firstDoc.id}`)).status, 200, 'UBEC277: the Executive Chairman follows in real time');
   fails(await api('physicalDirector', `/api/activities/documents?id=${firstDoc.id}`), 404);
   ok(await api('physical', `/api/activities/documents?plan=${planId}&workstream=monitoring&id=${firstDoc.id}`, undefined, { method: 'DELETE' }));
   fails(await api('physical', `/api/activities/documents?plan=${planId}&workstream=monitoring&id=${firstDoc.id}`, undefined, { method: 'DELETE' }), 404);
@@ -194,8 +194,8 @@ try {
   // Snapshot, visibility and overview totals.
   // Stage-gated visibility: nothing has been sent yet, so the BEAP Chair sees statuses only; each Data Entry Staff sees their own drafts.
   const chairView = ok(await api('chair', `/api/plans/review?plan=${planId}`));
-  assert.ok(['monitoring', 'gscci', 'curriculum'].every(p => !chairView.visiblePillars.includes(p) && chairView.pillarReviews.some(r => r.pillar === p)));
-  assert.equal(chairView.snapshot.curriculum, undefined); assert.deepEqual(chairView.snapshot.componentDocuments, []);
+  // UBEC277: the BEAP Chair follows every component in real time.
+  assert.ok(['monitoring', 'gscci', 'curriculum'].every(p => chairView.visiblePillars.includes(p) && chairView.pillarReviews.some(r => r.pillar === p)));
   const physicalView = ok(await api('physical', `/api/plans/review?plan=${planId}`));
   assert.equal(physicalView.snapshot.componentDocuments.length, 1); assert.equal(physicalView.snapshot.monitoring.length, 2);
   const academicView = ok(await api('academic', `/api/plans/review?plan=${planId}`));

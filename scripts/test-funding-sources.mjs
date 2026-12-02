@@ -74,7 +74,7 @@ try {
   ok(await api('anonymous', `/api/plans/setup?plan=${created.id}`), 401);
   const info = ok(await api('chair', `/api/plans/setup?plan=${created.id}`));
   // Stage-gated visibility: SBMC has not been sent to the Executive Chairman, so its proposed amount is left out for them.
-  assert.equal(info.canEdit, true); assert.equal(info.allowed, true); assert.equal(info.proposed.sbmc, undefined); assert.deepEqual(info.reserved, []);
+  assert.equal(info.canEdit, true); assert.equal(info.allowed, true); assert.ok(info.proposed.sbmc !== undefined, 'UBEC277: the Executive Chairman sees every component in real time'); assert.deepEqual(info.reserved, []);
   const staffInfo = ok(await api('social', `/api/plans/setup?plan=${created.id}`));
   assert.equal(kobo(staffInfo.proposed.sbmc), ceiling - 100);
   assert.equal(staffInfo.allowed, false); assert.equal(staffInfo.canEdit, false); assert.match(staffInfo.lockedReason, /authorised/);

@@ -11,6 +11,7 @@ import { ObservationPlansCard } from '@/components/ubec/dashboard/observation-pl
 import { observationViewer } from '@/lib/observation-requests';
 import { LevelMappingCard } from '@/components/level-mapping-card';
 import { sumMappings } from '@/lib/level-mapping';
+import { stateDisplayName } from '@/lib/state-names';
 import { departmentLabel, downloadsRatTools, ubecRoleTitle, ubecRoles } from '@/lib/ubec';
 
 /** UBEC Overview: the national picture (ES and BEAP Chair), a preview of plans, workload and activity. */
@@ -20,7 +21,7 @@ export default function Dashboard() {
   // Older links pointed at sections of this page; they now have pages of their own.
   useEffect(() => { const section = window.location.hash.slice(1); if (['plans', 'submissions', 'activity'].includes(section)) window.location.replace(`/ubec/${section}`); }, []);
   const role = data?.user.role ?? '';
-  const eyebrow = data ? (data.user.department ? departmentLabel(data.user.department) : role === ubecRoles.es ? 'NATIONAL OVERVIEW' : 'UBEC') : '';
+  const eyebrow = data ? (data.user.department ? departmentLabel(data.user.department) : role === ubecRoles.es ? 'NATIONAL OVERVIEW' : data.user.coordinatorState ? stateDisplayName(data.user.coordinatorState).toUpperCase() : 'UBEC') : '';
   const chair = !!data?.user.chair;
   const title = !data || role === ubecRoles.es ? 'Overview' : ubecRoleTitle(role, data.user.department).replace(/ · .*/, '');
   return <UbecPageFrame eyebrow={eyebrow} title={title} hideTitle={isNational(role, chair)} data={data} error={error} loading={loading} year={year} onYear={setYear} onRefresh={load}>

@@ -175,8 +175,8 @@ export default function PlanPage() {
           <aside className="plan-glance-side" aria-label="Plan funding and status">
             <PlanSummary plan={data.plan} totals={totals} snapshot={data.snapshot} detailsOpen={detailsOpen} onDetailsOpenChange={setDetailsOpen} />
             {/* Budget splits: set by the BEAP Chair (client, 26 October 2026); the Executive Chairman sees them. */}
-            {selected === 'current' && data.snapshot.setup && (data.role === 'Executive Chairman' || data.isBeapChair) && <BudgetSplitsCard plan={data.snapshot.setup} totals={totals} canSplit={data.isBeapChair && open} onSaved={async () => { await load(); }} />}
-            <StatusPanel feedback={plan?.status === 'changes_requested' ? latestFeedback : undefined} events={data.events} scopeLabel={scopeLabel} ubecStage={plan ? ubecStageLabels[plan.status] : null} />
+            {selected === 'current' && data.snapshot.setup && (data.role === 'Executive Chairman' || data.isBeapChair) && <BudgetSplitsCard plan={data.snapshot.setup} totals={totals} canSplit={(data.isBeapChair || data.role === 'Executive Chairman') && open} onSaved={async () => { await load(); }} />}
+            <StatusPanel feedback={plan?.status === 'changes_requested' ? latestFeedback : undefined} events={data.events} scopeLabel={scopeLabel} ubecStage={plan ? ubecStageLabels[plan.status] : null} reviews={data.pillarReviews} holders={data.holders} unfunded={data.unfundedPillars ?? []} />
             <ObservationsCard data={observations.data} />
             {/* UBEC127: the plan's spending by school level (components the viewer sees). */}
             <LevelMappingCard className="plan-status-panel" mapping={levelMapping(data.snapshot)} eccde={data.eccdeShare} />

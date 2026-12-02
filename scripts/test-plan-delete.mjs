@@ -103,10 +103,20 @@ try {
   assert.ok(Object.values(await remaining(again.id)).every(count => count === 0), JSON.stringify(await remaining(again.id)));
   assert.equal(Number((await db.query('SELECT count(*) FROM ubec_rounds WHERE plan_id=$1', [again.id])).rows[0].count), 0);
   ok(await api('admin', '/api/admin/plans', adminBody, 'DELETE'), 404);
+  // UBEC289: the deleted plan waits in the recycle bin for 30 days; Restore puts it back with its UBEC round and lines.
+  const binned = ok(await api('admin', '/api/admin/plans')).bin.find(entry => entry.planId === again.id);
+  assert.ok(binned && typeof binned.id === 'number' && binned.rows > 0, JSON.stringify(binned));
+  ok(await api('chair', '/api/admin/plans', { action: 'restore', binId: binned.id }), 403);
+  assert.equal(ok(await api('admin', '/api/admin/plans', { action: 'restore', binId: binned.id })).restored, again.id);
+  assert.equal(Number((await db.query('SELECT count(*) FROM ubec_rounds WHERE plan_id=$1', [again.id])).rows[0].count), 1, 'its UBEC round is back');
+  assert.ok(!ok(await api('admin', '/api/admin/plans')).bin.some(entry => entry.planId === again.id), 'the bin entry is emptied');
+  ok(await api('admin', '/api/admin/plans', { action: 'restore', binId: binned.id }), 404);
+  assert.equal(ok(await api('admin', '/api/admin/plans', { ...adminBody, confirm: state }, 'DELETE')).deleted, again.id);
   console.log('PASS plan delete');
 } finally {
   for (const table of ['plan_notifications', 'plan_comments', 'plan_review_events', 'plan_submissions', 'plan_pillar_reviews', 'activity_plan_lines', 'ubec_rounds']) await db.query(`DELETE FROM ${table} WHERE plan_id=ANY($1::int[])`, [plans]);
   await db.query('DELETE FROM action_plans WHERE id=ANY($1::int[])', [plans]);
+  await db.query('DELETE FROM plan_recycle_bin WHERE plan_id=ANY($1::int[])', [plans]);
   await db.query('DELETE FROM sessions WHERE user_id=ANY($1::int[])', [ids]);
   await db.query('DELETE FROM users WHERE id=ANY($1::int[])', [ids]);
   await db.end();

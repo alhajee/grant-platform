@@ -90,7 +90,7 @@ export function EccdeSharePanel({ onDirty }: PanelProps) {
       : s.draft === null ? <PanelSkeleton rows={1} /> : <>
         <SettingsCard>
           <SettingRow label="Require 15% for ECCDE" htmlFor="eccde-share-required" description={s.draft ? 'The BEAP Chair sends to the Executive Chairman only once ECCDE is at least 15% of the plan' : 'The BEAP Chair can send whatever share ECCDE has'}
-            info="Checked each time the BEAP Chair sends to the Executive Chairman, whole plan or single components. ECCDE spending is counted as in Spending by school level: Infrastructure at ECCDE schools, items for ECCDE schools on distribution lists, ECCDE textbook classes, ECCDE training levels and lines whose target group is ECCDE learners.">
+            info="Checked each time the BEAP Chair sends to the Executive Chairman, whole plan or single components. ECCDE spending is counted as in Spending by Basic Education Level: Infrastructure at ECCDE schools, items for ECCDE schools on distribution lists, ECCDE textbook classes, ECCDE training levels and lines whose target group is ECCDE learners.">
             <Switch id="eccde-share-required" checked={s.draft} disabled={s.saving} onCheckedChange={s.setDraft} />
           </SettingRow>
         </SettingsCard>

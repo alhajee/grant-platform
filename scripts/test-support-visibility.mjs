@@ -67,14 +67,14 @@ try {
     assert.equal(view.snapshot.monitoring.length, 1);
   }
   const chairView = ok(await api('chair', reviewPath));
-  assert.ok(!chairView.visiblePillars.includes('monitoring'), 'the BEAP Chair still waits for the send');
+  assert.ok(chairView.visiblePillars.includes('monitoring'), 'UBEC277: the BEAP Chair follows in real time too');
   assert.ok(chairView.snapshot.setup, 'the plan setup (allocations, UBEC235) still reaches the BEAP Chair');
   fails(await api('otherFinance', reviewPath), 404);
   step('support departments see every component of their state in real time (other states do not; the BEAP Chair still waits)');
 
   const dashboard = ok(await api('finance', '/api/plans')).plans.find(p => p.id === planId);
   assert.equal(dashboard.budget, 2000); assert.equal(dashboard.monitoringBudget, 2000); assert.equal(dashboard.lineCount, 1);
-  assert.equal(ok(await api('chair', '/api/plans')).plans.find(p => p.id === planId).budget, 0);
+  assert.equal(ok(await api('chair', '/api/plans')).plans.find(p => p.id === planId).budget, 2000, 'UBEC277: the BEAP Chair follows in real time');
   step('the support departments’ dashboard shows the plan’s figures (UBEC218)');
 
   const editor = ok(await api('finance', `/api/activities${q}&workstream=monitoring`));
@@ -102,7 +102,7 @@ try {
   const list = ok(await api('finance', `/api/plans/schools?plans=${planId}`));
   assert.equal(list.schools.length, 1); assert.deepEqual(list.schools[0].uses, [{ kind: 'beneficiary', label: 'TLM distribution' }]);
   assert.equal(list.schools[0].intervened, false);
-  assert.equal(ok(await api('chair', `/api/plans/schools?plans=${planId}`)).schools.length, 0, 'TLM has not reached the BEAP Chair');
+  assert.equal(ok(await api('chair', `/api/plans/schools?plans=${planId}`)).schools.length, 1, 'UBEC277: the BEAP Chair follows in real time');
   assert.equal(ok(await api('ec', '/api/plans/schools')).plans >= 1, true);
   fails(await api('finance', '/api/plans/schools?plans=abc'), 400);
   fails(await api('ubecFinance', '/api/plans/schools'), 403);

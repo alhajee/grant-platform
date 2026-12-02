@@ -22,7 +22,7 @@ import { StrategySelect } from "@/components/strategy-select";
 import "./activity-plan-editor.css";
 import { Progress } from "@/components/ui/progress";
 import { formatMinor } from "@/lib/money-format";
-import { debateSubActivityRange, equipmentSports, findDebateSubActivity, findSport, isOtherSubActivity, isPheTraining, pheTrainingActivity, maxEquipmentSports, sportsCatalog, sportsLineTotal, sportsMoney, sportsSections, sportsSubActivities, type SportsPlan, type SportsSchool, type SportsSection, type SportsLine } from "@/lib/sports";
+import { debateSubActivityCap, equipmentSports, findDebateSubActivity, findSport, isOtherSubActivity, isPheTraining, pheTrainingActivity, maxEquipmentSports, sportsCatalog, sportsLineTotal, sportsMoney, sportsSections, sportsSubActivities, subActivityCapMinor, type SportsPlan, type SportsSchool, type SportsSection, type SportsLine } from "@/lib/sports";
 
 export type BudgetDraft = { id?: number; section: SportsSection; activityType: string; description: string; targetGroup: string; strategy: string; quantity: string; unitCost: string; quarters: number[]; startDate: string | null; dueDate: string | null; /** UBEC244: the price-list item picked (id), '' when typed. */ priceItemId: string };
 export type AllocationDraft = { id?: number; schoolId: number | null; lineId: number | null; quantity: string; longitude: string; latitude: string };
@@ -57,23 +57,23 @@ function PickOrOther({ id, options, value, onChange, allowOther, isDisabled, pla
 }
 
 /**
- * V2 UBEC07: the chosen Debate programme component's range of the Debate amount, in the activity editors' cap card style:
- * the recommended share, the allowed range and what its items come to with this draft (red over the maximum).
+ * The chosen Debate programme component's cap (UBEC284: a fixed share of the Debate amount), in the activity editors' cap
+ * card style, with what its items come to with this draft (red over the cap).
  */
 function DebateRangeGuide({ name, debate, used }: { name: string; debate: bigint | null | undefined; used: bigint }) {
   const item = findDebateSubActivity(name);
   if (!item) return null;
-  if (debate == null) return <FieldDescription>Recommended {item.recommended}%, allowed {item.min}–{item.max}% of the Debate amount once it is set</FieldDescription>;
-  const range = debateSubActivityRange(debate, item), over = used > range.max, under = used < range.min;
-  const percent = range.max > BigInt(0) ? Math.min(100, Number(used * BigInt(10000) / range.max) / 100) : 0;
+  if (debate == null) return <FieldDescription>{item.share}% of the Debate amount once it is set</FieldDescription>;
+  const cap = debateSubActivityCap(debate, item), over = used > cap;
+  const percent = cap > BigInt(0) ? Math.min(100, Number(used * BigInt(10000) / cap) / 100) : 0;
   return <div className="activity-cap-card" data-over={over || undefined} aria-live="polite">
-    <div><span>Recommended {item.recommended}% · <strong>{formatMinor(range.recommended)}</strong></span><span>Allowed {item.min}–{item.max}% · {formatMinor(range.min)}–{formatMinor(range.max)}</span></div>
-    <Progress value={percent} aria-label="Share of the allowed maximum used" />
-    <div><span>{formatMinor(used)} used</span><strong>{over ? `${formatMinor(used - range.max)} over` : under ? `${formatMinor(range.min - used)} below the minimum` : `${formatMinor(range.max - used)} left`}</strong></div>
+    <div><span>{item.share}% of the Debate amount · <strong>{formatMinor(cap)}</strong></span></div>
+    <Progress value={percent} aria-label="Share of the cap used" />
+    <div><span>{formatMinor(used)} used</span><strong>{over ? `${formatMinor(used - cap)} over` : `${formatMinor(cap - used)} left`}</strong></div>
   </div>;
 }
 
-export function SportsBudgetFields({ draft, onChange, plan, errors, disabled, planQuarters, implementationYear, debate, debateSubUsed = BigInt(0) }: {
+export function SportsBudgetFields({ draft, onChange, plan, errors, disabled, planQuarters, implementationYear, debate, debateSubUsed = BigInt(0), sectionCap }: {
   draft: BudgetDraft; onChange: (value: BudgetDraft) => void; plan: SportsPlan; errors: FormErrors; disabled: boolean;
   /** The action plan's quarters: the only ones the timeline may use. */
   planQuarters: readonly number[];
@@ -82,6 +82,8 @@ export function SportsBudgetFields({ draft, onChange, plan, errors, disabled, pl
   /** V2 UBEC07: the plan's Debate amount (minor units, null until set) and what the chosen programme component comes to with this draft. */
   debate?: bigint | null;
   debateSubUsed?: bigint;
+  /** UBEC274: the chosen section's cap (minor units, null without funding), so each sub-activity shows its amount beside its %. */
+  sectionCap?: bigint | null;
 }) {
   const section = sportsSections.find((item) => item.id === draft.section)!;
   const allocated = draft.id ? plan.allocations.filter((allocation) => allocation.lineId === draft.id).reduce((sum, allocation) => sum + allocation.quantity, 0) : 0;
@@ -105,7 +107,7 @@ export function SportsBudgetFields({ draft, onChange, plan, errors, disabled, pl
     </Field>
     {draft.section === "equipment" && <Field data-disabled={locked}>
       <FieldLabel id="sports-kind-label">Type of item</FieldLabel>
-      <ToggleGroup type="single" variant="outline" spacing={2} className="sports-kind" aria-labelledby="sports-kind-label" disabled={locked} value={training ? "training" : "procurement"}
+      <ToggleGroup type="single" variant="outline" spacing={2} className="sports-kind flex-wrap" aria-labelledby="sports-kind-label" disabled={locked} value={training ? "training" : "procurement"}
         onValueChange={(value) => { if (value) onChange({ ...draft, activityType: value === "training" ? pheTrainingActivity : "", description: "", priceItemId: "" }); }}>
         <ToggleGroupItem value="procurement">Procurement of PHE equipment</ToggleGroupItem>
         <ToggleGroupItem value="training">Training of PHE Officers</ToggleGroupItem>
@@ -124,11 +126,11 @@ export function SportsBudgetFields({ draft, onChange, plan, errors, disabled, pl
         <SelectTrigger id="sports-type" className="w-full" aria-invalid={Boolean(errors.activityType)} aria-describedby={errors.activityType ? "sports-type-error" : undefined}><SelectValue placeholder={section.placeholder}>{draft.activityType}</SelectValue></SelectTrigger>
         <SelectContent position="popper" align="start" className="w-(--radix-select-trigger-width)"><SelectGroup>
           {legacyType && <SelectItem value={legacyType}>{legacyType}</SelectItem>}
-          {subActivities.map((item) => <SelectItem key={item.name} value={item.name} textValue={item.name}>{item.name}{item.share !== undefined && <span className="ml-auto text-muted-foreground tabular-nums">{item.min !== undefined ? `${item.min}–${item.share}%` : `${item.share}%`}</span>}</SelectItem>)}
+          {subActivities.map((item) => <SelectItem key={item.name} value={item.name} textValue={item.name}>{item.name}{item.share !== undefined && <span className="ml-auto text-muted-foreground tabular-nums">{item.min !== undefined ? `${item.min}–${item.share}%` : `${item.share}%`}{sectionCap != null && ` · ${item.min !== undefined ? `${formatMinor(subActivityCapMinor(sectionCap, item.min))}–` : ''}${formatMinor(subActivityCapMinor(sectionCap, item.share))}`}</span>}</SelectItem>)}
         </SelectGroup></SelectContent>
       </Select>
       {draft.section === "competitions" && <FieldDescription>{section.label} may use up to {section.share}% of the sports budget. Each sub-activity may use up to the share beside it of that amount.</FieldDescription>}
-      {draft.section === "debate" && <FieldDescription>Each programme component uses a share of the Debate amount within its allowed range. The recommended share is a guide</FieldDescription>}
+      {draft.section === "debate" && <FieldDescription>Each programme component may use up to its share of the Debate amount</FieldDescription>}
       {draft.section === "debate" && <DebateRangeGuide name={draft.activityType} debate={debate} used={debateSubUsed} />}
       {isOtherSubActivity(draft.activityType) && <FieldDescription>For an activity that is not in the list. Name it in the description below.</FieldDescription>}
       {errors.activityType && <FieldError id="sports-type-error">{errors.activityType}</FieldError>}

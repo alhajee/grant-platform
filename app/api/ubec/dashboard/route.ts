@@ -47,6 +47,8 @@ export async function GET(request: NextRequest) {
     // Same rule as ubecSeesPillarSql, applied to the loaded rows.
     const visibleIn = (round: RoundRow) => activePillars(round.snapshot).filter(pillar => {
       if (seesEverything(viewer)) return true;
+      // UBEC275: the rounds were already limited to the State Coordinator's state; they see every component of them.
+      if (viewer.role === ubecRoles.coordinator) return true;
       const c = components.find(x => x.round_id === round.id && x.pillar === pillar);
       if (viewer.role === ubecRoles.director) return c?.department === viewer.department || legacy.some(l => l.round_id === round.id && l.pillar === pillar && l.department === viewer.department);
       // UBEC258/270: Oversight Directors see every released component.
@@ -71,7 +73,7 @@ export async function GET(request: NextRequest) {
           oversightDone: c ? oversight.filter(o => o.round_component_id === c.id).map(o => o.department as PipelineComponent['oversightDone'][number]) : [] };
       });
       const push = (kind: UbecQueueItem['kind'], label: string, detail: string, anchor = '') => queue.push({ planId: r.plan_id, state, label, detail: `${state} · ${period} BEAP${detail ? ` · ${detail}` : ''}`, href: href + anchor, kind });
-      if (viewer.chair && r.status === 'received') push('release', 'Review and release to the UBEC departments', '');
+      if (viewer.chair && r.status === 'received') push('release', 'Review and forward to the UBEC departments', '');
       if (viewer.chair && open && pipeline.length && pipeline.every(p => p.stage === 'chair')) push('decide', 'Approve or return the plan', 'every component has arrived');
       for (const p of open ? pipeline : []) {
         const name = componentName(p.pillar), anchor = `#ubec-${p.pillar}`;
@@ -120,7 +122,7 @@ export async function GET(request: NextRequest) {
       WHERE r.number=(SELECT MAX(number) FROM ubec_rounds WHERE plan_id=r.plan_id) AND r.status IN ('reviewing','returned','approved') AND ${ubecSeesPillarSql('r', 'NULL::text', '$1::text', '$2::int', '$3::text')} ORDER BY r.submitted_at DESC`, [viewer.role, viewer.id, viewer.department])).rows
       .filter(r => !own.has(r.id) && coversPlanningYear(r.start_year, r.end_year, year))
       .map(r => ({ planId: r.plan_id, state: stateDisplayName(r.state_code), period: planPeriod({ startYear: r.start_year, endYear: r.end_year, fundingQuarters: r.funding_quarters }), status: r.status, round: r.number })) : [];
-    const body: UbecDashboard = { user: { name: user.name, role: user.role, department: user.department, chair: viewer.chair }, items, queue, workload, activity, monthly, years, observing };
+    const body: UbecDashboard = { user: { name: user.name, role: user.role, department: user.department, chair: viewer.chair, coordinatorState: user.coordinatorState ?? null }, items, queue, workload, activity, monthly, years, observing };
     return NextResponse.json(body, { headers: { 'Cache-Control': 'no-store' } });
   } catch (cause) { console.error(cause); return NextResponse.json({ error: 'Unable to load the UBEC dashboard' }, { status: 503 }); }
 }

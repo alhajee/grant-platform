@@ -17,7 +17,7 @@ const rat=Buffer.from(await ratWorkbook.xlsx.writeBuffer());
 async function create(input=setup,files=[new Blob([rat])],name='assessment.xlsx') {
   const body=new FormData();body.set('setup',JSON.stringify(input));
   files.forEach(f=>body.append('rat',f,name));
-  const r=await fetch(base+'/api/plans',{method:'POST',headers:{Cookie:cookies.chair},body});
+  const r=await fetch(base+'/api/plans',{method:'POST',headers:{Cookie:cookies.chair,Origin:base},body});
   return {status:r.status,data:await r.json()};
 }
 function expect(r,status) {assert.equal(r.status,status,JSON.stringify(r.data));return r.data;}
@@ -26,7 +26,7 @@ try {
   for(const [who,role,state] of [['chair','Executive Chairman',marker],['foreign','Executive Chairman',states[1]],['ubec','UBEC Executive Secretary',states[1]]]) {
     const email=`${who}.${marker.toLowerCase()}@test.local`;
     const row=await db.query('INSERT INTO users(full_name,email,role,state_code,password_hash) VALUES($1,$2,$3,$4,$5) RETURNING id',[`QA ${who}`,email,role,state,hashSync(password,4)]);ids.push(row.rows[0].id);
-    const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});assert.equal(r.status,200);cookies[who]=r.headers.get('set-cookie').split(';')[0];
+    const r=await fetch(base+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({email,password})});assert.equal(r.status,200);cookies[who]=r.headers.get('set-cookie').split(';')[0];
   }
   for(const change of [{quarters:[]},{quarters:[1,1]},{quarters:[5]},{implementationYear:2018},{stateLodgment:'-1'},{otherFunding:'0.11'},{fundingSources:[{component:'sbmc',funder:'QA',amount:'1.001'}]},{stateLodgment:'0',fundingSources:[]},{stateCode:'YO'},{fundingTotal:'900'}]) expect(await create({...setup,...change}),400);
   expect(await create(setup,[]),400);

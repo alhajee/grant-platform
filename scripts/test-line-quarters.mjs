@@ -156,7 +156,7 @@ try {
   assert.deepEqual(planning.planning.find(l => l.id === q4.id).quarters, [4]);
   assert.deepEqual(academic.sports.find(l => l.id === sportsLine.id).quarters, [2, 3]);
   assert.deepEqual(physical.infrastructure.find(l => l.id === -pkg.id).quarters, [3]);
-  assert.equal(ok(await api('ec', `/api/plans/review?plan=${planId}`)).snapshot.planning, undefined);
+  assert.ok(ok(await api('ec', `/api/plans/review?plan=${planId}`)).snapshot.planning, 'UBEC277: real time');
   step('plan snapshot carries the timeline of activity, sports and infrastructure lines');
   console.log(`PASS: ${passed} line timeline checks.`);
 } finally {

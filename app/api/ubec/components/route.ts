@@ -46,14 +46,14 @@ export async function POST(request: NextRequest) {
     return await getPostgres().transaction(async db => {
       const actor = await readActor(db, session);
       if (!actor) return error('Session expired', 401);
-      if (!mayAct(actor.role, input.action)) return error(actor.role === ubecRoles.es ? 'The UBEC Executive Secretary oversees the review and does not take workflow actions' : actor.role === ubecRoles.oversight ? 'Oversight Directors cannot assign a component’s Assessment Officers, accept or reject; they assign their own officers, comment and record observations' : 'You do not have permission for this action', 403);
+      if (!mayAct(actor.role, input.action)) return error(actor.role === ubecRoles.es || actor.role === ubecRoles.coordinator ? `The ${actor.role} oversees the review and does not take workflow actions` : actor.role === ubecRoles.oversight ? 'Oversight Directors cannot assign a component’s Assessment Officers, accept or reject; they assign their own officers, comment and record observations' : 'You do not have permission for this action', 403);
       if (!(await db.query('SELECT 1 FROM action_plans WHERE id=$1 FOR SHARE', [planId])).rowCount) return error('Plan not found', 404);
       const round = (await db.query<UbecRound>('SELECT * FROM ubec_rounds WHERE id=$1 AND plan_id=$2 FOR UPDATE', [input.roundId, planId])).rows[0];
       const latest = (await db.query<{ id: number }>('SELECT id FROM ubec_rounds WHERE plan_id=$1 ORDER BY number DESC LIMIT 1', [planId])).rows[0];
       if (!round) return error('Submission not found', 404);
       if (latest?.id !== round.id || round.status !== 'reviewing') return error('This submission is no longer open for review', 409);
       const component = (await db.query<ComponentRow>('SELECT id,pillar,department,stage FROM ubec_round_components WHERE round_id=$1 AND pillar=$2 FOR UPDATE', [round.id, input.pillar])).rows[0];
-      if (!component) return error('This component was not released for review', 404);
+      if (!component) return error('This component was not forwarded for review', 404);
       return run(db, input, actor, round, component, planId);
     });
   } catch (cause) {

@@ -6,6 +6,7 @@ import { getAuthenticatedUser } from '@/lib/workspace-state';
 import { getPostgres } from '@/lib/postgres';
 import { isSameRequestOrigin } from '@/lib/request-origin';
 import { stateDepartments } from '@/lib/subeb-departments';
+import { isStateCode } from '@/lib/state-names';
 import { holdsUbecChair, isComponentDepartment, ubecRoleDepartments, ubecRoleList, ubecRoles } from '@/lib/ubec';
 import { activeUbecChairs, readUbecChairLimit, tooManyChairsMessage } from '@/lib/ubec-chair-limit';
 import { officerLimitProblem, pruneDefaultOfficers } from '@/lib/ubec-officer-limits';
@@ -30,13 +31,18 @@ const profile = z.object({
   isBeapChair: z.boolean().optional(),
   // UBEC241: a UBEC Director who also holds the UBEC BEAP Chair duty.
   isUbecBeapChair: z.boolean().optional(),
+  // UBEC275: the one state a UBEC State Coordinator reads (a state code such as "KN"); none for every other role.
+  coordinatorState: z.string().trim().toUpperCase().max(8).nullable().optional(),
 });
 const create = profile.extend({ email: z.string().trim().toLowerCase().email().max(254) }).strict();
 const edit = profile.extend({ id: z.number().int().positive() }).strict();
 const reset = z.object({ id: z.number().int().positive(), action: z.literal('reset_password') }).strict();
-const fields = `id, full_name AS name, role_title AS "roleTitle", email, role, department, ${userDepartmentsSql('users')} AS departments, state_code AS "stateCode", active, can_create_plan AS "canCreatePlan", can_manage_schools AS "canManageSchools", is_beap_chair AS "isBeapChair", is_ubec_beap_chair AS "isUbecBeapChair"`;
+const fields = `id, full_name AS name, role_title AS "roleTitle", email, role, department, ${userDepartmentsSql('users')} AS departments, state_code AS "stateCode", active, can_create_plan AS "canCreatePlan", can_manage_schools AS "canManageSchools", is_beap_chair AS "isBeapChair", is_ubec_beap_chair AS "isUbecBeapChair", coordinator_state AS "coordinatorState"`;
 
 /** Only Assessment Officers keep a role name, as typed (UBEC240); an edit that leaves it out keeps the stored one. */
+/** UBEC275: the coordinated state, stored only for a State Coordinator. */
+const coordinatorStateFor = (input: { role: string; coordinatorState?: string | null }) => input.role === ubecRoles.coordinator ? input.coordinatorState ?? null : null;
+
 const roleTitleFor = (input: { role: string; roleTitle?: string }, stored: string | null = '') => input.role === ubecRoles.officer ? input.roleTitle ?? stored ?? '' : '';
 
 async function requireAdmin(request: NextRequest) {
@@ -63,6 +69,7 @@ function validProfile(input: z.infer<typeof profile>) {
   if (input.isBeapChair && (ubec || input.role !== 'Director')) return 'The BEAP Chair must be a SUBEB Director';
   if (input.isUbecBeapChair && (!ubec || input.role !== ubecRoles.director)) return 'Only a UBEC Director can also be the UBEC BEAP Chair';
   if (input.canManageSchools && ubec) return 'School list access applies to SUBEB accounts only';
+  if (input.role === ubecRoles.coordinator ? !isStateCode(input.coordinatorState) : !!input.coordinatorState) return input.role === ubecRoles.coordinator ? 'Choose the state this State Coordinator covers' : 'Only a UBEC State Coordinator covers a state';
   return null;
 }
 
@@ -125,19 +132,19 @@ async function mutate(request: NextRequest, creating: boolean) {
         if (input.role === ubecRoles.officer && !isUbecEmail(input.email)) return json({ error: ubecEmailError }, 400);
         if ((await db.query('SELECT id FROM users WHERE email=$1', [input.email])).rowCount) return json({ error: 'An account already uses this email address' }, 409);
         const selectedDepartments = accessFor(input);
-        id = (await db.query('INSERT INTO users(full_name,email,password_hash,role,department,state_code,active,can_create_plan,is_beap_chair,can_manage_schools,role_title,is_ubec_beap_chair) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id', [input.name, input.email, hashSync(password!, 10), input.role, selectedDepartments[0] || null, input.stateCode, input.active, input.canCreatePlan ?? false, input.isBeapChair ?? false, input.canManageSchools ?? false, roleTitleFor(input), input.role === ubecRoles.director && !!input.isUbecBeapChair])).rows[0].id;
+        id = (await db.query('INSERT INTO users(full_name,email,password_hash,role,department,state_code,active,can_create_plan,is_beap_chair,can_manage_schools,role_title,is_ubec_beap_chair,coordinator_state) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id', [input.name, input.email, hashSync(password!, 10), input.role, selectedDepartments[0] || null, input.stateCode, input.active, input.canCreatePlan ?? false, input.isBeapChair ?? false, input.canManageSchools ?? false, roleTitleFor(input), input.role === ubecRoles.director && !!input.isUbecBeapChair, coordinatorStateFor(input)])).rows[0].id;
         await replaceUserDepartments(db, id, selectedDepartments);
       } else if (resetting) {
         await db.query('UPDATE users SET password_hash=$1,session_version=session_version+1 WHERE id=$2', [hashSync(password!, 10), id]);
       } else {
         const selectedDepartments = accessFor(input);
-        await db.query('UPDATE users SET full_name=$1,role=$2,department=$3,active=$4,session_version=session_version+1,can_create_plan=$6,is_beap_chair=$7,can_manage_schools=$8,role_title=$9,is_ubec_beap_chair=$10 WHERE id=$5', [input.name, input.role, selectedDepartments[0] || null, input.active, id, input.canCreatePlan ?? false, input.isBeapChair ?? false, input.canManageSchools ?? target.canManageSchools, roleTitleFor(input, target.roleTitle), input.role === ubecRoles.director && (input.isUbecBeapChair ?? target.isUbecBeapChair)]);
+        await db.query('UPDATE users SET full_name=$1,role=$2,department=$3,active=$4,session_version=session_version+1,can_create_plan=$6,is_beap_chair=$7,can_manage_schools=$8,role_title=$9,is_ubec_beap_chair=$10,coordinator_state=$11 WHERE id=$5', [input.name, input.role, selectedDepartments[0] || null, input.active, id, input.canCreatePlan ?? false, input.isBeapChair ?? false, input.canManageSchools ?? target.canManageSchools, roleTitleFor(input, target.roleTitle), input.role === ubecRoles.director && (input.isUbecBeapChair ?? target.isUbecBeapChair), coordinatorStateFor(input)]);
         await replaceUserDepartments(db, id!, selectedDepartments);
         // Default officer choices follow the account: none once it is deactivated, another role or department.
         await pruneDefaultOfficers(db, id!);
       }
       const stateCode = resetting ? target.stateCode : input.stateCode;
-      await db.query('INSERT INTO user_management_events(actor_id,target_id,state_code,action,details) VALUES($1,$2,$3,$4,$5::jsonb)', [actor.userId, id, stateCode, creating ? 'create' : resetting ? 'reset_password' : 'update', JSON.stringify(resetting ? {} : { role: input.role, departments: normalizeDepartments(input.departments?.length ? input.departments : input.department), active: input.active, canCreatePlan: input.canCreatePlan ?? false, canManageSchools: input.canManageSchools ?? target?.canManageSchools ?? false, isBeapChair: input.isBeapChair ?? false, isUbecBeapChair: input.role === ubecRoles.director && (input.isUbecBeapChair ?? target?.isUbecBeapChair ?? false) })]);
+      await db.query('INSERT INTO user_management_events(actor_id,target_id,state_code,action,details) VALUES($1,$2,$3,$4,$5::jsonb)', [actor.userId, id, stateCode, creating ? 'create' : resetting ? 'reset_password' : 'update', JSON.stringify(resetting ? {} : { role: input.role, departments: normalizeDepartments(input.departments?.length ? input.departments : input.department), active: input.active, canCreatePlan: input.canCreatePlan ?? false, canManageSchools: input.canManageSchools ?? target?.canManageSchools ?? false, isBeapChair: input.isBeapChair ?? false, isUbecBeapChair: input.role === ubecRoles.director && (input.isUbecBeapChair ?? target?.isUbecBeapChair ?? false), coordinatorState: coordinatorStateFor(input) })]);
       return json({ id, password }, creating ? 201 : 200);
     });
   } catch (cause) {

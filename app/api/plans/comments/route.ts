@@ -125,7 +125,7 @@ export async function PATCH(request: NextRequest) {
       if (input.action === 'resolve') {
         if (root.resolved_at) return error('This comment is already resolved', 409);
         if (root.scope !== 'state') return error(root.scope === 'observation' ? 'The department that made this observation resolves it. Reply to say what you changed.' : 'UBEC resolves its own comments. Reply to say what you changed.', 403);
-        if (!can.resolveAny && root.author_id !== actor.id) return error('Only this department’s Data Entry Staff, the comment author or the reviewer holding the component can resolve it', 403);
+        if (root.author_id !== actor.id) return error('Only the person who made this comment resolves it. Reply to say what you changed', 403);
         await db.query('UPDATE plan_comments SET resolved_at=NOW(), resolved_by_name=$1 WHERE id=$2', [name, root.id]);
       } else {
         if (root.scope !== 'state') return error('Only UBEC can reopen a UBEC comment', 403);

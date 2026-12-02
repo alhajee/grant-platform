@@ -16,7 +16,8 @@ import { formatQuarters } from '@/lib/format-quarters';
 import type { ActionPlan } from '@/lib/action-plans';
 import { quarterRemovalProblem } from '@/lib/line-quarters';
 import { readQuarterUsage } from '@/lib/line-quarters-db';
-import { deletePlan, planSentToUbec, sentToUbecMessage } from '@/lib/plan-delete';
+import { planSentToUbec, sentToUbecMessage } from '@/lib/plan-delete';
+import { recyclePlan } from '@/lib/plan-recycle-bin';
 import { returnedByUbec } from '@/lib/ubec-corrections-db';
 import { z } from 'zod';
 import { nairaFormat } from '@/lib/money-format';
@@ -170,8 +171,9 @@ export async function DELETE(request: NextRequest) {
       if (!plan) return error('Action plan not found', 404);
       if (await planSentToUbec(db, plan.id)) return error(sentToUbecMessage, 409);
       if (plan.version !== input.version) return error('This plan has changed since you opened it. Refresh and try again.', 409);
-      await deletePlan(db, plan.id);
-      console.info(`Plan ${plan.id} (${workspace.stateCode}, ${plan.startYear}) deleted by ${actor.full_name} <${actor.email}>`);
+      // UBEC289: the plan goes to the recycle bin for 30 days (the Super Admin can restore it).
+      await recyclePlan(db, plan.id, actor.full_name);
+      console.info(`Plan ${plan.id} (${workspace.stateCode}, ${plan.startYear}) moved to the recycle bin by ${actor.full_name} <${actor.email}>`);
       return NextResponse.json({ deleted: plan.id }, { headers: { 'Cache-Control': 'no-store' } });
     });
   } catch (cause) {

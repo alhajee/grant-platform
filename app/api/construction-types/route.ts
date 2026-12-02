@@ -4,8 +4,10 @@ import { getPostgres } from "@/lib/postgres";
 import { constructionTypeFields, getWorkspaceState, sqlText } from "@/lib/workspace-state";
 import { canEditPillar } from '@/lib/subeb-access';
 import { userDepartmentsSql } from '@/lib/user-departments';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 
 export async function POST(request: NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const workspace = await getWorkspaceState(request);
     if (!workspace) return NextResponse.json({ error: "Sign in to create a construction type" }, { status: 401 });

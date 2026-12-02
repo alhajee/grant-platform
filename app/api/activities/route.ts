@@ -29,6 +29,7 @@ import { readPlanQuarterSetup } from '@/lib/line-quarters-db';
 import { resolveSavedLineDates } from '@/lib/line-dates-db';
 import { clientKeySchema } from '@/lib/save-request';
 import { choosesUpFront } from '@/lib/activity-selection';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 const error=(message:string,status=400)=>NextResponse.json({error:message},{status});
 class LineSchoolsError extends Error {}
 class AllocationError extends Error {}
@@ -63,6 +64,7 @@ export async function GET(req:NextRequest){
  }catch(cause){console.error(cause);return error('Unable to load this component',503);}
 }
 export async function POST(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req); if(!user)return error('Sign in to continue',401);
   const plan=await resolveActionPlan(req,user.stateCode); if(!plan)return error('Plan not found',404);

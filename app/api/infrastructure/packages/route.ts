@@ -22,6 +22,7 @@ import { clientKeySchema } from '@/lib/save-request';
 import { readComponentDocumentsRequired } from '@/lib/component-documents-setting';
 import { packageSchema, packageProblem, targetGroupProblem, calculateInfrastructure, landDocumentProblem, drawingsDocumentProblem, schoolComponents, schoolFacts, auditGaps, photoEvidenceProblem } from '@/lib/infrastructure-model';
 import { fromMinor } from '@/lib/money';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 const error=(message:string,status=400)=>NextResponse.json({error:message},{status});
 // teachers (DNEMIS D.2) sizes the Whole School staff rooms; enrolment_by_class splits enrolment by level.
 const schoolFields='id,name,lga,level,location,school_code AS code,enrolment_male AS male,enrolment_female AS female,latitude,longitude,enrolment_by_class AS "enrolmentByClass",teachers';
@@ -46,6 +47,7 @@ export async function GET(req:NextRequest){
  }catch(cause){console.error(cause);return error('Unable to load infrastructure',503);}
 }
 export async function POST(req:NextRequest){
+  if (!isSameRequestOrigin(req)) return crossOriginResponse();
  try{
   const user=await getWorkspaceState(req);if(!user)return error('Sign in to continue',401);
   const plan=await resolveActionPlan(req,user.stateCode);if(!plan)return error('Plan not found',404);

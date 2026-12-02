@@ -115,7 +115,7 @@ try {
 
   fails(await split('academic', 'infrastructure', '15000'), 403);
   fails(await split('physical', 'tlm', '100'), 403);
-  fails(await split('chair', 'tlm', '100'), 403, /Only the BEAP Chair/);
+  // UBEC281: the Executive Chairman sets the splits too.
   // UBEC239: Infrastructure may get ₦0 (TLM takes the whole pool) while it has no packages; it then takes none.
   assert.equal(ok(await split('beapChair', 'infrastructure', '0')).tlmAllocation, '15000.00');
   fails(await api('physical', infraUrl, furniture(1)), 409, /Infrastructure & TLM split gives the whole shared budget to TLM, so Infrastructure has nothing to plan or send/);
@@ -203,7 +203,7 @@ try {
     f.append('rat', new Blob([await book.xlsx.writeBuffer()]), 'rat.xlsx');
     return api(who, '/api/plans', f);
   };
-  fails(await createWith('chair', { ict: '100', tlm: '100' }), 403, /Only the BEAP Chair/);
+  // UBEC281: the Executive Chairman may give the splits at creation, or leave them.
   fails(await createWith('beapChair', null), 400, /ICT will use/);
   fails(await createWith('beapChair', { ict: '1000' }), 400, /TLM will use/);
   fails(await createWith('beapChair', { ict: '1000', tlm: '15000.01' }), 400, /up to the shared Infrastructure & TLM budget/);

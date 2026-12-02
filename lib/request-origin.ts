@@ -1,4 +1,4 @@
-import type { NextRequest } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 
 function firstHeaderValue(value:string|null) {
   return value?.split(',')[0]?.trim() || null;
@@ -26,4 +26,9 @@ export function isSameRequestOrigin(request:NextRequest) {
 
   return submitted.protocol.toLowerCase()===`${protocol.toLowerCase()}:`
     && submitted.host.toLowerCase()===host.toLowerCase();
+}
+
+/** The 403 every write route returns when the request did not come from the portal (CSRF guard). */
+export function crossOriginResponse() {
+  return NextResponse.json({ error: 'This action must come from the portal' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
 }

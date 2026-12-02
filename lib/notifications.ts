@@ -45,7 +45,7 @@ function ubecWording(item: NotificationItem): Wording {
   const component = componentName(item.scope) ?? 'a component';
   switch (item.action) {
     case 'submit': return { verb: 'Sent', target: 'the plan', suffix: 'to UBEC for review', kind: 'sent' };
-    case 'release': return { verb: 'Released', target: 'the plan', suffix: 'to the UBEC departments', kind: 'assigned' };
+    case 'release': return { verb: 'Forwarded', target: 'the plan', suffix: 'to the UBEC departments', kind: 'assigned' };
     // The Super Admin's assignments also reach the Director, so the wording fits both readers.
     case 'assign_officer': return item.actorRole === 'Super Admin' ? { verb: 'Assigned Assessment Officers to', target: component, suffix: '', kind: 'assigned' } : { verb: 'Assigned you', target: component, suffix: 'to assess', kind: 'assigned' };
     // UBEC270: an Oversight Director assigns officers to the whole plan (no component).

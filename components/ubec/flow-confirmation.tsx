@@ -24,11 +24,11 @@ export function flowConfirmation({ request, plan, flow, components, officerNames
   const list = (show: (c: PipelineComponent) => string) => <ul>{components.map(c => <li key={c.pillar}>{componentName(c.pillar)} <small>· {show(c)}</small></li>)}</ul>;
   if (request.kind === 'release') {
     const departments = new Set(components.map(c => c.department)).size;
-    return { title: `Release the ${plan} to the UBEC departments?`, confirm: 'Yes, release to departments', tone: 'default',
+    return { title: `Forward the ${plan} to the UBEC departments?`, confirm: 'Yes, forward to departments', tone: 'default',
       description: `Each department Director is notified and assigns Assessment Officers. ${oversightList()} can see and comment on it from now`,
       stats: [{ label: 'Components', value: components.length, art: <ComponentsArt />, tint: 'mint' }, { label: departments === 1 ? 'Director' : 'Directors', value: departments, art: <DirectorsArt />, tint: 'lilac' }, { label: 'Total proposed', value: <span title={confirmMoney.format(total)}>{compactMoney.format(total)}</span>, art: <FundsArt />, tint: 'sand' }],
       facts: [],
-      notes: [{ kind: 'warning', text: 'A release can’t be undone. You decide on the plan once every component has finished oversight.' }] };
+      notes: [{ kind: 'warning', text: 'Forwarding can’t be undone. You decide on the plan once every component has finished oversight.' }] };
   }
   if (request.kind === 'approve' || request.kind === 'return') {
     const facts: ConfirmFact[] = [planFact, { label: 'Components', value: list(c => decisions(c.counts)) }, { label: 'Total proposed', value: confirmMoney.format(total) }];

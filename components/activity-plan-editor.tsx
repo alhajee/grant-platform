@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, InfoIcon, LockIcon, Trash2Icon } from 'lucide-react';
+import { ChevronLeftIcon, ChevronRightIcon, DownloadIcon, EyeIcon, InfoIcon, LockIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupSeparator } from '@/components/ui/button-group';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -95,6 +95,8 @@ export function ActivityPlanEditor({workstream}:{workstream:ActivityWorkstream})
  const empty=blankFor(workstream);
  const [data,setData]=useState<Data|null>(null),[draft,setDraft]=useState<Draft>(empty),[baseline,setBaseline]=useState<Draft>(empty);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false),[view,setView]=useState('budget'),[picked,setPicked]=useState<number[]>([]),[pinned,setPinned]=useState<number[]>([]),[schoolQuery,setSchoolQuery]=useState(''),[schoolLevel,setSchoolLevel]=useState<SchoolLevelChoice>(allLevels),[schoolLga,setSchoolLga]=useState<SchoolLgaChoice>(allLgas),[query,setQuery]=useState('');
+ // UBEC282 (bug sheet 24): on a phone the form and the saved items are two views with a switch (like Sports), not one squeezed column.
+ const [mobilePane,setMobilePane]=useState<'editor'|'preview'>('editor');
  const [summaryOpen,setSummaryOpen]=useState(false);
  // UBEC221: after Add item / Save changes is pressed with fields missing, each field shows its message until it is fixed.
  const [triedSave,setTriedSave]=useState(false);
@@ -214,7 +216,7 @@ export function ActivityPlanEditor({workstream}:{workstream:ActivityWorkstream})
   const created=uploadFailed&&result.id?next.lines.find(l=>l.id===result.id):undefined;if(created){const d=toDraft(created);setDraft(d);setBaseline(d);}toast.success(result.added===undefined?'Saved.':`Added ${count.format(result.added)} school${result.added===1?'':'s'}${result.skipped?` · ${count.format(result.skipped)} already on the list`:''}.`);}catch(e){toast.error(e instanceof Error?e.message:'Unable to save');}finally{lock.current=false;setBusy(false);}}
  function save(e:FormEvent){e.preventDefault();const parsed=activityLineSchema.safeParse(payload(draft,workstream));if(!parsed.success){setError('');setTriedSave(true);toast.error(parsed.error.issues[0].message);return;}setTriedSave(false);if(timelineProblem){setTriedSave(true);toast.error(timelineProblem);return;}if(budgetError){toast.error(budgetError);return;}void mutate({...parsed.data,entity:'line',action:draft.id?'update':'create',id:draft.id});}
  function toDraft(l:ActivityLine):Draft{return {id:l.id,activity:String(l.activity),customActivity:l.customActivity??'',description:l.description,rationale:l.rationale??'',implementationApproach:l.implementationApproach??'',quantity:String(l.frequency?l.quantity/l.frequency:l.quantity),frequency:l.frequency?String(l.frequency):'',unitCost:String(l.unitCost),strategy:l.strategy,targetGroup:l.targetGroup,equipment:l.equipment,textbookClasses:l.textbookClasses??[],textbookSubject:l.textbookSubject??'',equipmentCategory:l.equipmentCategory??'',equipmentType:l.equipmentType??'',subscriptionTypes:l.subscriptionTypes??[],websiteType:l.websiteType??'',item:l.item??'',censusType:l.censusType??'',priceItemId:l.priceItemId?String(l.priceItemId):'',schoolIds:l.schoolIds??[],beneficiary:l.beneficiary??'',schoolQuantities:l.schoolQuantities??{},trainingProvider:l.trainingProvider??'',targetParticipants:l.targetParticipants??'',schoolLevels:l.schoolLevels??[],trainingDays:l.trainingDays==null?'':String(l.trainingDays),venueType:l.venueType??'',quarters:l.quarters??planQuarters(data?.plan),startDate:l.startDate??null,dueDate:l.dueDate??null};}
- function edit(l:ActivityLine){guard(()=>{createKey.current=null;const d=toDraft(l);setDraft(d);setTriedSave(false);setBaseline(d);setView('budget');panel.follow();});}
+ function edit(l:ActivityLine){guard(()=>{createKey.current=null;const d=toDraft(l);setDraft(d);setTriedSave(false);setBaseline(d);setView('budget');setMobilePane('editor');panel.follow();});}
  // UBEC188/191: ?line=<id> (from the plan page's UBEC rejections) opens that item in the form once the lines load.
  const linkedLine=useRef<string|null|undefined>(undefined);
  // UBEC232: what UBEC said about the items it rejected (alert on the open item, marks in the list).
@@ -292,7 +294,8 @@ export function ActivityPlanEditor({workstream}:{workstream:ActivityWorkstream})
  return <div className="portal-shell activity-shell" data-workstream={workstream}><div className="portal-workspace">
   <header className="workspace-header editor-page-header"><div className="editor-header-heading"><Button variant="ghost" onClick={()=>guard(()=>window.location.assign(currentPlanHref('/beap/review')))}>← Basic Education Action Plan</Button><span className="editor-plan-title">{title}{data?' · '+planPeriod(data.plan):''}</span></div><Button variant="outline" disabled={busy} onClick={review}>Review & send</Button></header>
   {withDistribution&&<Tabs value={view} onValueChange={v=>guard(()=>{reset();setView(v);})}><TabsList className="m-3"><TabsTrigger value="budget">Budget activities</TabsTrigger><TabsTrigger value="distribution">Distribution list</TabsTrigger></TabsList></Tabs>}
-  <div className="activity-split">
+  <div className="activity-mobile-tabs"><Tabs value={mobilePane} onValueChange={v=>setMobilePane(v as 'editor'|'preview')}><TabsList className="w-full"><TabsTrigger value="editor"><PencilIcon aria-hidden="true"/>Editor</TabsTrigger><TabsTrigger value="preview"><EyeIcon aria-hidden="true"/>Saved items</TabsTrigger></TabsList></Tabs></div>
+  <div className="activity-split" data-mobile-pane={mobilePane}>
    <section className="workspace-pane editor-pane" aria-label={`${title} editor`}><ScrollArea className="pane-scroll"><div className="editor-canvas">
     <header className="editor-heading"><h1>{view==='distribution'?'Add schools':draft.id?'Edit budget item':'Add a budget item'}</h1>{training&&<Button asChild variant="outline" size="sm" className="rounded-full"><a href={trainingBudgetTemplate} download="BEAPMS Training Budget Template.xlsx" title="Literacy, ECCDE and Curriculum training budget guides"><DownloadIcon data-icon="inline-start"/>Budget template</a></Button>}</header>
     {view==='budget'&&openRejection&&<UbecRejectionAlert rejection={openRejection} fields={flaggedFields(ubec.threads,workstream,openRejection.rowRef,formFieldOf)}/>}

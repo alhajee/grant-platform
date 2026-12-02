@@ -83,8 +83,8 @@ export function commentAbilities(user: Viewer, pillar: ImplementedPillar, status
   // UBEC217: support departments read every component but never comment on the ones they take no part in.
   const view = canWorkOnComponent({ role: user.role, departments: normalizeDepartments(departments(user)), isBeapChair: user.isBeapChair }, pillar);
   const holder = view && holdsComponent(user, pillar, status);
-  const staff = user.role === 'Data Entry Staff' && grantsComponent(departments(user), pillar);
-  return { start: holder, reply: view, resolveAny: view && (staff || holder), reopen: view && isStateReviewer(user) };
+  // UBEC286 (bug sheet 24): a comment is resolved only by the person who made it (`resolveAny` is never granted).
+  return { start: holder, reply: view, resolveAny: false, reopen: view && isStateReviewer(user) };
 }
 /**
  * What a SUBEB user may do on a shared UBEC thread or a sent-back observation: anyone who can view the component
@@ -96,8 +96,9 @@ export function sharedUbecAbilities(user: Viewer, pillar: ImplementedPillar, sta
 }
 /** UBEC abilities on one visible component of an open round. The UBEC ES is supervisory and read-only. */
 export function ubecAbilities(visible: boolean, open: boolean, role = ''): CommentAbilities {
-  const can = visible && open && role !== 'UBEC Executive Secretary';
-  return { start: can, reply: can, resolveAny: can, reopen: can };
+  // UBEC275: the State Coordinator reads too, like the ES. UBEC286: only the comment's author resolves it.
+  const can = visible && open && role !== 'UBEC Executive Secretary' && role !== 'UBEC State Coordinator';
+  return { start: can, reply: can, resolveAny: false, reopen: can };
 }
 export const displayRole = (role: string, isBeapChair?: boolean) => role === 'Director' && isBeapChair ? 'BEAP Chair' : role;
 

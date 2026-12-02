@@ -132,7 +132,7 @@ try {
   // UBEC149: officers see every released component's threads (their own and the ones they observe).
   assert.equal(revAView.length, 6); assert.equal(revSView.length, 6);
   for (const view of [esView, revAView, revSView]) assert.ok(!JSON.stringify(view).includes('STATE-INTERNAL'), 'UBEC must never see state-scope comments');
-  assert.deepEqual(ok(await api('revA', ubec)).abilities.sbmc, { start: true, reply: true, resolveAny: false, reopen: false, edit: true }, 'observers comment but do not resolve or reopen'); assert.equal(ok(await api('revA', ubec)).abilities.sports.resolveAny, true);
+  assert.deepEqual(ok(await api('revA', ubec)).abilities.sbmc, { start: true, reply: true, resolveAny: false, reopen: false, edit: true }, 'observers comment but do not resolve or reopen'); assert.equal(ok(await api('revA', ubec)).abilities.sports.resolveAny, false, 'UBEC286: only the author resolves');
   assert.equal(ok(await api('uchair', ubec)).threads.length, 6);
   assert.deepEqual(ok(await api('es', ubec)).abilities.sports, { start: false, reply: false, resolveAny: false, reopen: false, edit: false }, 'the ES is read-only');
   step('visibility: the ES and UBEC BEAP Chair see all 6 threads; officers see every thread, and on other units\' components they only comment (UBEC149); no state-scope text');
@@ -142,11 +142,12 @@ try {
   // UBEC149: an observer may reply on another unit's component too.
   { const reply = ok(await api('revA', ubec, { parentId: esSbmc, body: 'observer reply' }), 201).id; await db.query('DELETE FROM plan_comments WHERE id=$1', [reply]); }
   expect(await api('revA', ubec, { parentId: stateThread, body: 'x' }), 404);
-  ok(await api('revA', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }));
+  expect(await api('revA', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }), 403, /person who made this comment/);
+  ok(await api('revP', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }));
   expect(await api('revA', ubec, { parentId: t4, body: 'x' }), 409, /Reopen/);
   expect(await api('es', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }), 403, /read-only/);
   expect(await api('es', ubec, { parentId: t5, body: 'ES reply' }), 403, /read-only/);
-  ok(await api('revP', ubec, { id: t4, action: 'reopen' }, { method: 'PATCH' })); ok(await api('uchair', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }));
+  ok(await api('revP', ubec, { id: t4, action: 'reopen' }, { method: 'PATCH' })); ok(await api('revP', ubec, { id: t4, action: 'resolve' }, { method: 'PATCH' }));
   expect(await api('revS', ubec, { id: t1, action: 'resolve' }, { method: 'PATCH' }), 403, /own unit/);
   step('replies, resolve and reopen by any UBEC reviewer who can see the thread (the ES 403); other components and state threads are 404');
 
@@ -243,14 +244,14 @@ try {
   step('round 2: UBEC sees the carried shared threads, still open, with the state replies, orphaned rows flagged; round 1 history is read-only and unchanged');
 
   // Client, 25 November 2026: a resubmission needs no release; the officers who assessed round 1 have it at once.
-  expect(await decide('release', { comment: 'Again.' }), 409, /already been released/);
+  expect(await decide('release', { comment: 'Again.' }), 409, /already been forwarded/);
   const revRound = ok(await api('revA', ubec)); assert.equal(revRound.roundId, round2);
   assert.ok(revRound.threads.some(t => t.id === t1 && t.replies.some(r => r.body.startsWith('STATE-REPLY-1'))));
   ok(await api('revA', ubec, { parentId: t1, body: 'REV-A-ROUND2-INTERNAL: thanks, the quotations look fine.' }), 201);
   ok(await api('revA', ubec, { id: t1, action: 'resolve' }, { method: 'PATCH' }));
   const r2 = ok(await cell('uchair', balls, 'unitCost', 'ROUND2-INTERNAL: approve as is.'), 201).id;
   expect(await api('revA', ubec, { id: t1, action: 'reopen' }, { method: 'PATCH' }), 409, /Another open comment/);
-  ok(await api('revA', ubec, { id: t5, action: 'resolve' }, { method: 'PATCH' }));
+  ok(await api('uchair', ubec, { id: t5, action: 'resolve' }, { method: 'PATCH' })); // UBEC286: its author
   ok(await api('uchair', ubec, { id: esSbmc, action: 'resolve' }, { method: 'PATCH' }));
   expect(await api('revS', ubec, { id: t5, action: 'resolve' }, { method: 'PATCH' }), 403, /own unit/);
   step('round 2 officers see the state replies; a reopen that would duplicate an open cell thread is refused (409); UBEC resolves the threads the state answered');

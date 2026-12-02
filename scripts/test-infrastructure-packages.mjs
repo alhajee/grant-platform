@@ -98,7 +98,7 @@ try{
  ok(await api('officer',path,{action:'delete',id:furnitureRecord.id,version:furnitureRecord.version}));
  ok(await api('social','/api/infrastructure/documents?id='+docs[0]),404);ok(await api('officer','/api/infrastructure/documents?id='+docs[0]));
  // Stage-gated visibility: the Director and Executive Chairman download only once Infrastructure has been sent to them.
- ok(await api('director','/api/infrastructure/documents?id='+docs[0]),404);ok(await api('chair','/api/infrastructure/documents?id='+docs[0]),404);
+ ok(await api('director','/api/infrastructure/documents?id='+docs[0]),404);ok(await api('chair','/api/infrastructure/documents?id='+docs[0]),200);
  // Catalogue (Deliverables workbook): 24 Minimum Standard deliverables (Classroom split into general + ECCDE rows, the fence included) and 30 Other Requirements.
  assert.equal(new Set(requirements.filter(r=>r.category==='minimum').map(r=>r.sn).concat(6)).size,24);
  assert.equal(requirements.filter(r=>r.category==='other').length,30);

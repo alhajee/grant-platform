@@ -136,3 +136,14 @@
 .sports-school-items { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .sports-school-items tr[data-invalid] { background: color-mix(in srgb, var(--destructive) 5%, var(--card)); }
 .sports-items-for-schools { margin: 0 0 16px; }
+
+/* UBEC282: phones get an Editor / Saved items switch; each view takes the page and scrolls with it. */
+.activity-mobile-tabs { display:none; }
+@media(max-width:850px){
+  .activity-mobile-tabs { display:block; padding:10px 16px; border-bottom:1px solid var(--border); }
+  .activity-split[data-mobile-pane=editor] > .preview-pane, .activity-split[data-mobile-pane=preview] > .editor-pane { display:none; }
+  .activity-split[data-mobile-pane] .pane-scroll { max-height:none; }
+  .activity-split[data-mobile-pane] .editor-pane { border-bottom:0; }
+}
+/* Two fields side by side (Category/Type …) stack on a phone so neither is cut off. */
+@media(max-width:520px){ .activity-split .grid.grid-cols-2 { grid-template-columns:minmax(0,1fr); } }

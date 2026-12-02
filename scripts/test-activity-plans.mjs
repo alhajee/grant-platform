@@ -118,19 +118,18 @@ try{
  ok(await api('social',`/api/plans/review?plan=${plan}&submission=${submission}`),404);
  const historic=ok(await api('director',`/api/plans/review?plan=${plan}&submission=${submission}`));
  assert.equal(historic.snapshot.sbmc,undefined);
- // Nothing has reached the Executive Chairman yet: every status, no details.
+ // UBEC277: the Executive Chairman follows every component in real time.
  const chairman=ok(await api('chair',`/api/plans/review?plan=${plan}`));
- assert.equal(chairman.visiblePillars.length,0);
+ assert.equal(chairman.visiblePillars.length,11);
  assert.equal(chairman.pillarReviews.length,11);
- assert.equal(chairman.snapshot.sbmc,undefined);
- assert.equal(chairman.snapshot.tlm,undefined);
- // As BEAP Chair, the Academic Director still sees their own department's TLM (sent to its Director), not the SBMC draft.
+ assert.ok(chairman.snapshot.sbmc && chairman.snapshot.tlm);
+ // UBEC277: as BEAP Chair, the Academic Director sees every component in real time, the SBMC draft included.
  await db.query('UPDATE users SET is_beap_chair=true WHERE id=$1',[ids[3]]);
  const beapChair=ok(await api('director',`/api/plans/review?plan=${plan}`));
- assert.deepEqual(beapChair.visiblePillars,['tlm']);
+ assert.ok(beapChair.visiblePillars.includes('tlm') && beapChair.visiblePillars.includes('sbmc'));
  assert.equal(beapChair.pillarReviews.length,11);
- assert.equal(beapChair.snapshot.sbmc,undefined);
- ok(await api('director',url),403);
+ assert.ok(beapChair.snapshot.sbmc);
+ ok(await api('director',url),200); // UBEC277: the BEAP Chair reads the SBMC editor in real time
  await db.query('UPDATE users SET is_beap_chair=false WHERE id=$1',[ids[3]]);
  // The dashboard counts only components whose details reach the viewer: SBMC for its Data Entry Staff, TLM for its Director.
  const dashboard=ok(await api('social','/api/plans'));assert.equal(dashboard.plans[0].budget,375.75);assert.equal(dashboard.plans[0].schoolCount,0);

@@ -19,7 +19,7 @@ export function BudgetSplitsCard({ plan, totals, canSplit, onSaved }: { plan: En
   const budget = (side: 'ict' | 'teachers' | 'tlm' | 'infrastructure') => totals[side]?.budget ?? 0;
   return <Card className="plan-status-panel budget-splits-card">
     <CardHeader><CardTitle><h2 className="inline-flex items-center gap-2"><SplitIcon aria-hidden="true" className="size-4 text-primary" />Budget splits</h2></CardTitle>
-      <CardDescription>{canSplit ? 'You set how the shared budgets are split' : 'Set by the BEAP Chair'}</CardDescription></CardHeader>
+      <CardDescription>{canSplit ? 'You set how the shared budgets are split' : 'Set by the BEAP Chair or Executive Chairman'}</CardDescription></CardHeader>
     <CardContent className="flex flex-col gap-4">{pairs.map(id => {
       const pair = budgetPairs[id], set = storedAllocation(plan, pair.stored) != null;
       return <div key={id} className="flex flex-col gap-2">

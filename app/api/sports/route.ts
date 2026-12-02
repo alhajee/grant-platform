@@ -20,6 +20,7 @@ import { clientKeySchema } from "@/lib/save-request";
 import { resolveSportsPriceItem } from "@/lib/procurement-db";
 import type { SportsAllocationSet } from "@/lib/sports";
 import type { Client } from "pg";
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 
 const error = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 const commandSchema = z.object({ entity: z.enum(["budget", "allocation", "debate"]), action: z.enum(["create", "update", "delete", "set"]), id: z.number().int().positive().optional(), clientKey: clientKeySchema });
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const workspace = await getWorkspaceState(request);
     if (!workspace) return error("Sign in to update your sports plan", 401);

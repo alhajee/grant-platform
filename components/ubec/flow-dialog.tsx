@@ -36,7 +36,7 @@ export type FlowRequest =
   | { kind: 'observers'; pillar: ImplementedPillar };
 
 const copy: Record<FlowRequest['kind'], { title: (name: string) => string; description: string; field: string; required: boolean; confirm: string }> = {
-  release: { title: () => 'Release to UBEC departments', description: 'Each Director gets their components and assigns Assessment Officers', field: 'Message to the Directors', required: true, confirm: 'Release to UBEC departments' },
+  release: { title: () => 'Forward to UBEC departments', description: 'Each Director gets their components and assigns Assessment Officers', field: 'Message to the Directors', required: true, confirm: 'Forward to UBEC departments' },
   assign: { title: name => `Assign staff · ${name}`, description: 'Choose one or more Assessment Officers of the component’s department. They accept or reject each item and report back to the Director.', field: 'Comment for the officers', required: true, confirm: 'Assign staff' },
   complete: { title: name => `Complete assessment · ${name}`, description: 'Your decisions are locked and sent to your Director', field: 'Note for your Director (optional)', required: false, confirm: 'Submit assessment' },
   oversight: { title: name => `Send to BEAP Chair · ${name}`, description: `Your department’s assessment is final. It reaches the UBEC BEAP Chair once ${oversightList()} have each recorded Observations done.`, field: 'Your comment', required: true, confirm: 'Send to BEAP Chair' },

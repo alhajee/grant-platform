@@ -78,36 +78,36 @@ try {
   }
   const check = async (label, expected) => { for (const [who, visible] of Object.entries(expected)) await sees(who, visible, label); step(`${label}: ${Object.entries(expected).map(([who, v]) => `${who} ${v ? 'sees' : 'hidden'}`).join(', ')}`); };
 
-  await check('draft', { des: true, dir: false, chair: false, ec: false });
+  await check('draft', { des: true, dir: false, chair: true, ec: true }); // UBEC277: the BEAP Chair and Executive Chairman follow in real time
   const ecPlan = ok(await api('ec', reviewPath));
-  assert.deepEqual(ecPlan.visiblePillars, []); assert.equal(ecPlan.pillarReviews.length, 11); assert.ok(ecPlan.plan.id === planId && ecPlan.snapshot.setup);
+  assert.ok(ecPlan.visiblePillars.includes('sports')); assert.equal(ecPlan.pillarReviews.length, 11); assert.ok(ecPlan.plan.id === planId && ecPlan.snapshot.setup);
   fails(await api('dirSocial', `/api/sports${q}`), 403, /another department/);
   step('Executive Chairman still opens the plan (setup, 11 component statuses) with no component details; other department refused by the role ceiling');
 
   ok(await review('des', 'submit', 'sports'));
   const submitted = ok(await api('dir', reviewPath)).plan.submissionNumber;
-  await check('with the Director', { des: true, dir: true, chair: false, ec: false });
+  await check('with the Director', { des: true, dir: true, chair: true, ec: true });
   const thread = ok(await api('dir', comments, { sheet: 'sports', rowRef: String(balls), columnId: 'unitCost', body: 'Attach quotations.' }), 201).id;
-  fails(await api('chair', comments, { parentId: thread, body: 'early' }), 404);
-  fails(await api('ec', comments, { id: thread, action: 'resolve' }, { method: 'PATCH' }), 404);
-  step('Director thread on Sports: the BEAP Chair and Executive Chairman can neither read, reply to nor resolve it (404)');
+  ok(await api('chair', comments, { parentId: thread, body: 'early' }), 201);
+  fails(await api('ec', comments, { id: thread, action: 'resolve' }, { method: 'PATCH' }), 403, /person who made this comment/);
+  step('Director thread on Sports: the BEAP Chair reads and replies from the start (UBEC277); only its author resolves it (UBEC286)');
 
   ok(await review('dir', 'request_changes', 'sports'));
-  await check('returned to Data Entry after reaching the Director', { des: true, dir: true, chair: false, ec: false });
+  await check('returned to Data Entry after reaching the Director', { des: true, dir: true, chair: true, ec: true });
   ok(await review('des', 'submit', 'sports', 'Quotations attached.'));
   ok(await review('dir', 'endorse', 'sports'));
   const endorsed = ok(await api('chair', reviewPath)).plan.submissionNumber;
   const chairThreads = await sees('chair', true, 'with the BEAP Chair');
   assert.ok(chairThreads.some(t => t.id === thread), 'the Director thread reaches the BEAP Chair with the component');
-  await check('with the BEAP Chair', { des: true, dir: true, chair: true, ec: false });
+  await check('with the BEAP Chair', { des: true, dir: true, chair: true, ec: true });
 
   // Saved submissions: only what had reached the viewer by then.
   const chairList = ok(await api('chair', reviewPath)).submissions.map(s => s.number);
-  assert.ok(chairList.includes(endorsed) && !chairList.includes(submitted), `BEAP Chair submissions ${chairList}`);
-  fails(await api('chair', `${reviewPath}&submission=${submitted}`), 404);
+  assert.ok(chairList.includes(endorsed) && chairList.includes(submitted), `BEAP Chair submissions ${chairList}`);
+  assert.ok(ok(await api('chair', `${reviewPath}&submission=${submitted}`)).snapshot.sports.length > 0);
   assert.ok(ok(await api('chair', `${reviewPath}&submission=${endorsed}`)).snapshot.sports.length > 0);
   assert.ok(ok(await api('dir', `${reviewPath}&submission=${submitted}`)).snapshot.sports.length > 0);
-  step('saved submissions: the BEAP Chair gets the one where Sports reached them, not the earlier one sent to the Director (404); the Director gets both');
+  step('saved submissions: the BEAP Chair (UBEC277) and the Director get both');
 
   ok(await review('chair', 'forward', 'sports'));
   await check('with the Executive Chairman', { des: true, dir: true, chair: true, ec: true });
@@ -119,19 +119,19 @@ try {
   // Monitoring belongs to the BEAP Chair's own department: they see it with its Director, the Executive Chairman does not.
   const proforma = `/api/activities/documents?id=${documentId}`;
   const monitoring = `/api/activities${q}&workstream=monitoring`;
-  ok(await api('desPhysical', proforma)); fails(await api('chair', proforma), 404); fails(await api('dirPhysical', proforma), 404); fails(await api('ec', proforma), 404);
-  fails(await api('chair', monitoring), 403, /not been sent/); fails(await api('dirPhysical', monitoring), 403, /not been sent/);
+  ok(await api('desPhysical', proforma)); ok(await api('chair', proforma)); fails(await api('dirPhysical', proforma), 404); ok(await api('ec', proforma));
+  ok(await api('chair', monitoring)); fails(await api('dirPhysical', monitoring), 403, /not been sent/); ok(await api('ec', monitoring));
   ok(await review('desPhysical', 'submit', 'monitoring'));
-  ok(await api('chair', proforma)); ok(await api('dirPhysical', proforma)); fails(await api('ec', proforma), 404);
-  ok(await api('chair', monitoring)); fails(await api('ec', monitoring), 403, /not been sent/);
+  ok(await api('chair', proforma)); ok(await api('dirPhysical', proforma)); ok(await api('ec', proforma));
+  ok(await api('chair', monitoring)); ok(await api('ec', monitoring));
   const chairView = ok(await api('chair', reviewPath));
   assert.ok(chairView.visiblePillars.includes('monitoring') && chairView.snapshot.monitoring.length > 0 && chairView.snapshot.componentDocuments.length === 1);
-  assert.equal(ok(await api('ec', reviewPath)).snapshot.componentDocuments.length, 0);
+  assert.equal(ok(await api('ec', reviewPath)).snapshot.componentDocuments.length, 1);
   step('Monitoring proforma and lines: hidden from its Director and the BEAP Chair in draft; at director_review the BEAP Chair (own department) and Director see them, the Executive Chairman still does not');
 
   const setup = ok(await api('ec', `/api/plans/setup${q}`));
-  assert.ok(setup.proposed.sports && !setup.proposed.monitoring, `setup proposed: ${JSON.stringify(setup.proposed)}`);
-  step('plan setup GET reports proposed amounts only for components that reached the viewer');
+  assert.ok(setup.proposed.sports && setup.proposed.monitoring, `setup proposed: ${JSON.stringify(setup.proposed)}`);
+  step('plan setup GET reports proposed amounts of every component to the Executive Chairman (UBEC277)');
   console.log(`\nPASS: ${passed} stage visibility checks.`);
 } finally {
   if (settings) await db.query("UPDATE state_workflow_settings SET beap_chair_submission_mode=$1, ubec_submission_mode=$2 WHERE state_code='GLOBAL'", [settings.beap_chair_submission_mode, settings.ubec_submission_mode]);

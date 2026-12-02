@@ -6,22 +6,14 @@ import { isSameRequestOrigin } from '@/lib/request-origin';
 import { isProcurement, isProcurementDirector, type ProcurementItem } from '@/lib/procurement';
 import { readPriceListRequired } from '@/lib/procurement-db';
 import { isUbec } from '@/lib/ubec';
-import { hasMoneyDecimals, maxUnitCost, moneyDecimalsMessage } from '@/lib/money';
+import { procurementItemFields } from '@/lib/procurement-item';
 
 // The state's Procurement price list (UBEC130 part 2, migration 074). GET: Procurement sees every live item (pending and
 // approved); everyone else in the state sees the approved items, for the editors' pickers. POST (Procurement, same
 // origin): create / update (Data Entry: pending until approved; the Director: approved at once), approve (Director),
 // archive (the Director, or Data Entry for an item not approved yet). Lines keep the price they were saved with.
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const fields = {
-  name: z.string().trim().min(1, 'Enter the item name').max(160),
-  maker: z.string().trim().max(120).default(''),
-  modelYear: z.number().int('Enter the year as four digits, e.g. 2025').min(1950, 'Enter the year as four digits, e.g. 2025').max(2100, 'Enter the year as four digits, e.g. 2025').nullable().default(null),
-  // UBEC244: the client's list (Item, Maker, Year, Description, Amount); Maker and Year are optional.
-  description: z.string().trim().min(1, 'Enter the description').max(1000),
-  // UBEC238: up to four decimals (₦1,250.0202), kept exactly (NUMERIC(17, 4), migration 093).
-  unitPrice: z.number().positive('Enter an amount above ₦0').max(maxUnitCost, 'Enter an amount below ₦100 billion').refine(hasMoneyDecimals, moneyDecimalsMessage),
-};
+const fields = procurementItemFields;
 const command = z.discriminatedUnion('action', [
   z.object({ action: z.literal('create'), ...fields }).strict(),
   z.object({ action: z.literal('update'), id: z.number().int().positive(), ...fields }).strict(),

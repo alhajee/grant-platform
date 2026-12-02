@@ -58,7 +58,12 @@ function columnWidth(column: WorkbookColumn, rows: readonly WorkbookRow[]) {
   return Math.min(column.kind === 'text' ? 60 : 28, base);
 }
 
-function addDataSheet(workbook: import('exceljs').Workbook, sheet: ExportSheet, used: Set<string>) {
+// UBEC287 (bug sheet 24): UBEC's Decision, Decision note (officer and reason) and Previous submission columns stay on screen
+// only; a downloaded sheet holds the plan's own data. Ids from components/plan-workbook/assessment-context.tsx.
+const assessmentColumns = new Set(['ubecDecision', 'ubecNote', 'ubecPrevious']);
+
+function addDataSheet(workbook: import('exceljs').Workbook, input: ExportSheet, used: Set<string>) {
+  const sheet = { ...input, columns: input.columns.filter(column => !assessmentColumns.has(column.id)) };
   const ws = workbook.addWorksheet(sheetName(sheet.name, used), { views: [{ state: 'frozen', xSplit: 1, ySplit: 1, zoomScale: 100 }], properties: { tabColor: { argb: brand } } });
   ws.columns = sheet.columns.map(c => ({ header: c.header, key: c.id, width: columnWidth(c, sheet.rows), style: { font, ...(c.kind === 'money' ? { numFmt: moneyFormat } : c.kind === 'number' ? { numFmt: numberFormat } : {}) } }));
   styleHeader(ws.getRow(1), col => sheet.columns[col - 1]?.kind !== 'text');

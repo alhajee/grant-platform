@@ -20,7 +20,7 @@ const shape = { classrooms: 2, playroomsLabs: 1, libraries: 1, toilets: 2, offic
 
 async function api(who, path, body, method = body ? "POST" : "GET") {
   const response = await fetch(`${baseUrl}${path}`, { method,
-    headers: { "Content-Type": "application/json", ...(cookies[who] ? { Cookie: cookies[who] } : {}) },
+    headers: { "Content-Type": "application/json", Origin: baseUrl, ...(cookies[who] ? { Cookie: cookies[who] } : {}) },
     body: body ? JSON.stringify(body) : undefined });
   const text = await response.text(); let data; try { data = JSON.parse(text); } catch { data = { error: text.slice(0, 200) }; }
   return { status: response.status, body: data, response };

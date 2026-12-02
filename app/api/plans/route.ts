@@ -18,6 +18,7 @@ import { creationSplitProblem, setsBudgetSplits, splitsByBeapChair, type Creatio
 import { readInfrastructureTlmMode } from '@/lib/infrastructure-tlm-mode';
 import { planFormData, ratDocuments, PlanInputError } from '@/lib/plan-upload';
 import { MONEY_SCALE_NUMBER, minorOfNumber } from '@/lib/money';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 
 // Recent activity is filtered per component after reading, so read a few more rows than are shown.
 const RECENT_ACTIVITY_SCAN = RECENT_ACTIVITY_LIMIT * 5;
@@ -83,6 +84,7 @@ export async function GET(request: NextRequest) {
   }
 }
 export async function POST(request: NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const workspace = await getWorkspaceState(request);
     if (!workspace) return NextResponse.json({ error: "Sign in to create an action plan" }, { status: 401 });
@@ -104,9 +106,11 @@ export async function POST(request: NextRequest) {
     await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',[`plan-period:${workspace.stateCode}:${planningYear}`]);
     const overlap = (await db.query('SELECT quarter FROM plan_quarters WHERE state_code=$1 AND planning_year=$2 AND quarter=ANY($3::int[]) ORDER BY quarter',[workspace.stateCode,planningYear,quarters])).rows;
     if(overlap.length) return NextResponse.json({error:`${overlap.map(r=>`Q${r.quarter}`).join(', ')} already belongs to a ${planningYear} plan. Choose other quarters or open the existing plan.`},{status:409});
-    const beapChair = setsBudgetSplits({ role: actor.role, isBeapChair: actor.is_beap_chair });
-    if (splits && !beapChair) return NextResponse.json({ error: splitsByBeapChair }, { status: 403 });
-    const split = beapChair ? creationSplitProblem({ stateLodgment, otherFunding: '0', fundingPolicy, fundingSources, infrastructureTlmMode: await readInfrastructureTlmMode(db) }, splits) : null;
+    // The BEAP Chair must set the splits at creation; the Executive Chairman may (UBEC281), or leave them for later.
+    const setsSplits = setsBudgetSplits({ role: actor.role, isBeapChair: actor.is_beap_chair });
+    const beapChair = actor.role === 'Director' && actor.is_beap_chair === true;
+    if (splits && !setsSplits) return NextResponse.json({ error: splitsByBeapChair }, { status: 403 });
+    const split = beapChair || (setsSplits && splits) ? creationSplitProblem({ stateLodgment, otherFunding: '0', fundingPolicy, fundingSources, infrastructureTlmMode: await readInfrastructureTlmMode(db) }, splits) : null;
     if (split && 'problem' in split) return NextResponse.json({ error: split.problem }, { status: 400 });
     const name=beapName(stateDisplayName(workspace.stateCode),planningYear,quarters);
     const result = await db.query(`INSERT INTO action_plans (state_code,start_year,end_year,implementation_year,funding_quarters,state_lodgment,other_funding,beap_name,created_by,funding_policy_id) VALUES ($1,$2,$2,$3,$4,$5,0,$6,$7,$8) RETURNING id`, [workspace.stateCode,planningYear,implementationYear,quarters,stateLodgment,name,workspace.userId,fundingPolicy.id]);

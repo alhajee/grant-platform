@@ -6,7 +6,7 @@ import { lineDatesShape } from "./line-dates.ts";
 import { formatMinor, nairaFormat } from "./money-format.ts";
 import { targetGroupField } from "./target-groups.ts";
 import { isRetiredStrategy, nonApplicableStrategy, strategyValueSchema } from "./implementation-strategies.ts";
-import { MONEY_SCALE, hasMoneyDecimals, lineMinor, lineTotalIsSafe, maxUnitCost, minorToNaira, moneyDecimalsMessage, shareToKobo } from "./money.ts";
+import { hasMoneyDecimals, lineMinor, lineTotalIsSafe, maxUnitCost, minorToNaira, moneyDecimalsMessage, shareToKobo } from "./money.ts";
 
 // The four UBEC sports budget sections (QA UBEC18) with their share of the sports
 // allocation. Each share is a cap: a section's lines may not exceed share × the sports envelope.
@@ -25,16 +25,22 @@ export const sportsSections = [
  */
 export const debateActivity = "Debate";
 /**
- * V2 UBEC07 (bug sheet 18, Debate Items Breakdown): every new Debate line chooses one of these programme components. Shares
- * are of the Debate amount: `max` caps it (save and send), `min` must be reached at send while the Debate amount is above ₦0,
- * `recommended` is a guide. Full use needs the Debate amount used in full, not each recommended share.
+ * Debate programme components (V2 UBEC07; fixed shares since UBEC284, bug sheet 24, 2 December 2026). Every new Debate line
+ * chooses one. Each share of the Debate amount is a cap (save and send), like the Sports Competitions sub-activities; full
+ * use needs the Debate amount used in full, so with full use on each one ends at its share. Migration 111 renamed the
+ * components saved under the earlier names (`renamedDebateSubActivities`).
  */
 export const debateSubActivities = [
-  { name: "BESLP Resources and Materials", min: 25, recommended: 30, max: 35 },
-  { name: "Literary Competitions", min: 35, recommended: 40, max: 45 },
-  { name: "Capacity Building", min: 15, recommended: 20, max: 25 },
-  { name: "Verification, Assessment, Reporting and Administration", min: 5, recommended: 10, max: 10 },
+  { name: "Basic Education School Literacy Program Resources and Materials", share: 30 },
+  { name: "Literary Competitions", share: 40 },
+  { name: "Capacity Building", share: 20 },
+  { name: "Verification and Assessment", share: 10 },
 ] as const;
+/** UBEC284: names used before migration 111, read as the current ones (earlier UBEC round snapshots keep them). */
+export const renamedDebateSubActivities: Readonly<Record<string, string>> = {
+  "BESLP Resources and Materials": "Basic Education School Literacy Program Resources and Materials",
+  "Verification, Assessment, Reporting and Administration": "Verification and Assessment",
+};
 export type DebateSubActivity = typeof debateSubActivities[number];
 export const findDebateSubActivity = (name: string | undefined) => debateSubActivities.find((item) => item.name === name?.trim());
 export const debateNotSet = "Set how much of the Sports allocation goes to Debate first (₦0 if none)";
@@ -66,7 +72,7 @@ export const sportsSubActivities: Record<"competitions" | "publicity" | "supervi
   publicity: [{ name: "Sensitization of Key Stakeholders" }, { name: "Electronic Media" }, { name: "Print Media" }, { name: "Social Media" }, { name: "Others" }],
   // UBEC166: chosen before the activity / item description. No shares.
   supervision: [{ name: "Supervision" }, { name: "Assessment" }, { name: "Verification" }],
-  debate: debateSubActivities.map(({ name, min, recommended, max }) => ({ name, share: max, min, recommended })),
+  debate: debateSubActivities.map(({ name, share }) => ({ name, share })),
 };
 /** The "Other Competitions" and "Others" sub-activities: the description names the activity. */
 export const isOtherSubActivity = (name: string) => /^others?\b/i.test(name.trim());
@@ -258,27 +264,8 @@ export function sportsCapProblem(lines: readonly SportsBudgetLine[], envelope: b
   }
   return null;
 }
-/** V2 UBEC07: a Debate programme component's minimum, recommended and maximum share of the Debate amount, to the kobo. */
-export function debateSubActivityRange(debate: bigint, item: DebateSubActivity): { min: bigint; recommended: bigint; max: bigint } {
-  return { min: sportsSectionCapMinor(debate, item.min), recommended: sportsSectionCapMinor(debate, item.recommended), max: sportsSectionCapMinor(debate, item.max) };
-}
-/**
- * V2 UBEC07: at send, each Debate programme component reaches its minimum share of the Debate amount (a shortfall under ₦1
- * is allowed, as for full use, UBEC172). Not checked while the Debate amount is unset or ₦0, nor for plans whose Debate lines
- * all predate the programme components (activity type "Debate"); once any line uses one, earlier "Debate" lines count towards
- * the Debate amount but towards no component.
- */
-export function debateMinimumProblem(lines: readonly SportsBudgetLine[], debate: bigint | null): string | null {
-  if (debate == null || debate <= BigInt(0)) return null;
-  const debateLines = lines.filter((line) => line.section === "debate");
-  if (!debateLines.some((line) => findDebateSubActivity(line.activityType))) return null;
-  for (const item of debateSubActivities) {
-    const { min } = debateSubActivityRange(debate, item);
-    const used = debateLines.filter((line) => line.activityType?.trim() === item.name).reduce((sum, line) => sum + line.minor, BigInt(0));
-    if (min - used >= MONEY_SCALE) return `‘${item.name}’ needs at least ${formatMinor(min)} (${item.min}% of the Debate amount) before sending. Its items come to ${formatMinor(used)}, so ${formatMinor(min - used)} more is needed`;
-  }
-  return null;
-}
+/** A Debate programme component's cap: its share of the Debate amount, to the kobo (UBEC284). */
+export const debateSubActivityCap = (debate: bigint, item: DebateSubActivity): bigint => sportsSectionCapMinor(debate, item.share);
 /**
  * sportsBudgetProblem for snapshot lines (unit_cost strings), used by every send step. UBEC167: the Debate amount must be
  * answered first (₦0 if none); snapshots taken before migration 084 have no `debateAllocation` field and are not asked.
@@ -287,7 +274,6 @@ type SnapshotSportsLine = { section: string; unit_cost: string | number; quantit
 const snapshotBudgetLines = (lines: readonly SnapshotSportsLine[] | undefined): SportsBudgetLine[] => (lines ?? []).map((line) => ({ section: line.section, minor: sportsLineMinor(line), activityType: line.activity_type }));
 export const sportsSnapshotProblem = (lines: readonly SnapshotSportsLine[] | undefined, plan: EnvelopePlan | null | undefined) =>
   !plan ? null : "debateAllocation" in plan && plan.debateAllocation == null ? `${debateNotSet}, then send Sports, Quiz & Debate` : sportsBudgetProblem(snapshotBudgetLines(lines), plan)
-    ?? debateMinimumProblem(snapshotBudgetLines(lines), debateMinor(plan))
     ?? sportsAllocationProblem((lines ?? []).flatMap((line) => line.allocations ? [{ section: line.section, activityType: line.activity_type ?? "", description: line.description ?? "", quantity: Number(line.quantity), allocated: line.allocations.reduce((sum, a) => sum + Number(a.quantity), 0) }] : []));
 
 /** An equipment item (procurement, not PHE training) with the quantity given to beneficiary schools so far. */

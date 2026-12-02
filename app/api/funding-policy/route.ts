@@ -5,6 +5,7 @@ import { getWorkspaceState } from '@/lib/workspace-state';
 import { getPostgres } from '@/lib/postgres';
 import { readInfrastructureTlmMode } from '@/lib/infrastructure-tlm-mode';
 import { setsBudgetSplits } from '@/lib/budget-pairs';
+import { crossOriginResponse, isSameRequestOrigin } from '@/lib/request-origin';
 
 const fields='id, allocation, created_at AS "createdAt", actor_name AS "createdBy"';
 const fail=(error:string,status:number)=>NextResponse.json({error},{status});
@@ -20,6 +21,7 @@ export async function GET(request: NextRequest) {
   } catch {return fail('Allocations could not be loaded',503);}
 }
 export async function PUT(request:NextRequest) {
+  if (!isSameRequestOrigin(request)) return crossOriginResponse();
   try {
     const user=await getWorkspaceState(request);
     if(!user)return fail('Sign in to manage allocations',401);
