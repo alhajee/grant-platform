@@ -3,7 +3,7 @@
 // saving without a change (updated_at, client key) does not. Unit test, no server.
 // Usage: node scripts/test-ubec-corrections.mjs
 import assert from 'node:assert/strict';
-import { correctedItems, openRejections, rejectionProblem } from '../lib/ubec-corrections.ts';
+import { changeNote, correctedItems, itemComparison, openRejections, rejectionProblem } from '../lib/ubec-corrections.ts';
 
 const line = (id, extra = {}) => ({ id, activity: 0, description: `Item ${id}`, quantity: 1, unit_cost: '100.00', updated_at: '2026-10-01', documents: [], ...extra });
 const snapshot = (monitoring, extra = {}) => ({ infrastructure: [], sports: [], monitoring, ...extra });
@@ -33,4 +33,23 @@ assert.deepEqual(openRejections(pkgAt('1000.00'), pkgAt('1000.0000'), infraRejec
 const ball = extra => snapshot([], { sports: [{ id: 7, section: 'equipment', unit_cost: '25.50', quantity: 2, ...extra }] }), sportsRejected = [{ pillar: 'sports', rowRef: '7' }];
 assert.deepEqual(openRejections(ball({}), ball({ price_item_id: null }), sportsRejected), { sports: ['7'] });
 assert.deepEqual(openRejections(ball({}), ball({ price_item_id: 4 }), sportsRejected), {});
-console.log('PASS: UBEC corrections (open rejections, corrected items, infrastructure documents, money read at four decimals, Sports price-list items)');
+// Client, 4 December 2026 (Katsina): on a resubmission an accepted item whose only change is its implementation strategy,
+// or a target group filled in where there was none, keeps its acceptance; any other change, or a changed target group, does not.
+const before = snapshot([line(1, { strategy: 'NCB' }), line(2, { strategy: 'NCB', target_group: '' }), line(3, { strategy: 'NCB' }), line(4, { target_group: 'Teachers' }), line(5)]);
+const after = snapshot([line(1, { strategy: 'Request for quotation' }), line(2, { strategy: 'Market survey', target_group: 'Schools' }), line(3, { strategy: 'Market survey', quantity: 2 }), line(4, { target_group: 'Schools' }), line(5, { updated_at: 'later' }), line(6)]);
+const compared = itemComparison(before, after, 'monitoring');
+assert.deepEqual(compared.get('1'), ['implementation strategy']);
+assert.deepEqual(compared.get('2'), ['implementation strategy', 'target group']);
+assert.equal(compared.has('3'), false, 'a quantity change is a real change');
+assert.equal(compared.has('4'), false, 'changing a target group that was already set is a real change');
+assert.equal(compared.get('5'), 'same');
+assert.equal(compared.has('6'), false, 'a new item is assessed');
+assert.equal(changeNote(['implementation strategy']), 'implementation strategy changed');
+// Infrastructure: costed items' strategies, the Furniture strategy added later, and `notCosted: false` written on a
+// costed-by-default item keep the acceptance; a changed cost does not.
+const wsp = (costs, extra = {}) => snapshot([], { infrastructure: [{ id: -8, quantity: 1, unit_cost: '500', school: { id: 9 }, package: { input: { kind: 'whole', packageCosts: costs, ...extra }, total_cost: '500' } }] });
+assert.deepEqual(itemComparison(wsp({ toilet: { cost: 500, strategy: 'Request for quotation' } }), wsp({ toilet: { cost: 500, strategy: 'NCB', notCosted: false } }, { furnitureStrategy: 'Request for quotation' }), 'infrastructure').get('-8'), ['implementation strategy']);
+assert.equal(itemComparison(wsp({ toilet: { cost: 500 } }), wsp({ toilet: { cost: 500, notCosted: false } }), 'infrastructure').get('-8'), 'same');
+assert.equal(itemComparison(wsp({ handwashing: { cost: 0 } }), wsp({ handwashing: { cost: 0, notCosted: false } }), 'infrastructure').has('-8'), false, 'Handwashing costed now: a real change');
+assert.equal(itemComparison(wsp({ toilet: { cost: 500, strategy: 'NCB' } }), wsp({ toilet: { cost: 600, strategy: 'NCB' } }), 'infrastructure').has('-8'), false);
+console.log('PASS: UBEC corrections (open rejections, corrected items, infrastructure documents, money read at four decimals, Sports price-list items, strategy-only changes keep an acceptance)');

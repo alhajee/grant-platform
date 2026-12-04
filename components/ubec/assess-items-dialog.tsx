@@ -25,8 +25,8 @@ import type { Snapshot } from '@/lib/plan-review';
 import type { ItemDecisionValue } from '@/lib/ubec-flow';
 import { nairaFormat } from '@/lib/money-format';
 
-type Filter = 'all' | 'open' | 'accept' | 'reject' | 'corrected';
-const filterLabels: Record<Filter, string> = { all: 'All', open: 'To decide', accept: 'Accepted', reject: 'Rejected', corrected: 'Corrected' };
+type Filter = 'all' | 'open' | 'accept' | 'reject' | 'corrected' | 'changed';
+const filterLabels: Record<Filter, string> = { all: 'All', open: 'To decide', accept: 'Accepted', reject: 'Rejected', corrected: 'Corrected', changed: 'Changed since accepted' };
 
 /**
  * UBEC138: the Assessment Officer's "Assess items" screen, laid out like the SUBEB editors. Activities (or Sports
@@ -71,7 +71,9 @@ function AssessItems({ open, onOpenChange, pillar, name, snapshot, assessment, c
   const status = (item: AssessmentItem): Filter => decisions.get(item.rowRef)?.decision ?? 'open';
   const inGroup = group ? items.filter(i => i.group === group) : items;
   // UBEC195: "Corrected" lists the items rejected last time that the SUBEB changed.
-  const matches = (i: AssessmentItem, f: Filter) => f === 'all' || (f === 'corrected' ? corrected.has(i.rowRef) : status(i) === f);
+  // Client, 4 December 2026: "Changed since accepted" lists accepted items whose implementation strategy (or target group) changed.
+  const changed = (i: AssessmentItem) => !!decisions.get(i.rowRef)?.changedSince;
+  const matches = (i: AssessmentItem, f: Filter) => f === 'all' || (f === 'corrected' ? corrected.has(i.rowRef) : f === 'changed' ? changed(i) : status(i) === f);
   const shown = inGroup.filter(i => matches(i, filter));
   const decided = items.filter(i => decisions.has(i.rowRef)).length;
   const counts = (list: readonly AssessmentItem[]) => ({ decided: list.filter(i => decisions.has(i.rowRef)).length, total: list.length });
@@ -106,7 +108,7 @@ function AssessItems({ open, onOpenChange, pillar, name, snapshot, assessment, c
         <section className="assess-items" aria-label={group ?? 'All items'}>
           <div className="assess-toolbar">
             <ToggleGroup type="single" variant="outline" size="sm" value={filter} onValueChange={value => { if (value) setFilter(value as Filter); }} aria-label="Show">
-              {(Object.keys(filterLabels) as Filter[]).filter(f => f !== 'corrected' || corrected.size > 0).map(f => <ToggleGroupItem key={f} value={f}>{filterLabels[f]} · {inGroup.filter(i => matches(i, f)).length}</ToggleGroupItem>)}
+              {(Object.keys(filterLabels) as Filter[]).filter(f => (f !== 'corrected' || corrected.size > 0) && (f !== 'changed' || items.some(changed))).map(f => <ToggleGroupItem key={f} value={f}>{filterLabels[f]} · {inGroup.filter(i => matches(i, f)).length}</ToggleGroupItem>)}
             </ToggleGroup>
             <ToggleGroup type="single" variant="outline" size="sm" value={layout} onValueChange={value => { if (value) savePreference({ assessLayout: value as 'list' | 'grid' }); }} aria-label="Layout">
               <ToggleGroupItem value="list" aria-label="List" title="List"><ListIcon />List</ToggleGroupItem><ToggleGroupItem value="grid" aria-label="Grid" title="Grid"><LayoutGridIcon />Grid</ToggleGroupItem>
@@ -129,8 +131,9 @@ function AssessItems({ open, onOpenChange, pillar, name, snapshot, assessment, c
                 <div className="assess-item-decision">
                   {d ? <Badge variant={d.decision === 'accept' ? 'secondary' : 'destructive'}>{d.decision === 'accept' ? <CheckIcon aria-hidden="true" /> : <XIcon aria-hidden="true" />}{d.decision === 'accept' ? 'Accepted' : 'Rejected'}</Badge> : <Badge variant="outline">To decide</Badge>}
                   {d?.note && <p className="assess-note">{d.note}</p>}
-                  {d?.carriedFrom && <p className="assess-locked"><LockIcon aria-hidden="true" />Accepted in submission {d.carriedFrom} and unchanged{assessment.overrides?.(pillar) ? ' · you can still change it' : ' · locked'}</p>}
-                  {can && (!d?.carriedFrom || assessment.overrides?.(pillar)) && <span className="assess-item-actions">
+                  {d?.carriedFrom && !d.changedSince && <p className="assess-locked"><LockIcon aria-hidden="true" />Accepted in submission {d.carriedFrom} and unchanged{assessment.overrides?.(pillar) ? ' · you can still change it' : ' · locked'}</p>}
+                  {d?.carriedFrom && d.changedSince && <p className="assess-changed"><HistoryIcon aria-hidden="true" />Accepted in submission {d.carriedFrom} · {d.changedSince} since · still accepted, you can change it</p>}
+                  {can && (!d?.carriedFrom || !!d.changedSince || assessment.overrides?.(pillar)) && <span className="assess-item-actions">
                     {d?.decision !== 'accept' && <Button size="sm" className="rounded-full" disabled={busy} onClick={() => void decide(item.rowRef, 'accept')}><CheckIcon data-icon="inline-start" />Accept</Button>}
                     {d?.decision !== 'reject' && <Button size="sm" variant="outline" className="rounded-full assess-reject" disabled={busy} onClick={() => askReject(item.rowRef)}><XIcon data-icon="inline-start" />Reject</Button>}
                     {d && <Button size="icon-sm" variant="ghost" className="rounded-full" disabled={busy} aria-label="Clear decision" title="Clear decision" onClick={() => void decide(item.rowRef, null)}><Undo2Icon /></Button>}

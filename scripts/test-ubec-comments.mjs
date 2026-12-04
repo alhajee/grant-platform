@@ -233,7 +233,9 @@ try {
   assert.equal(esRound.roundId, round2); assert.equal(esRound.locked, false);
   assert.deepEqual(new Set(esRound.threads.map(t => t.id)), new Set([t1, t5, esSbmc]), 'round 2 carries the shared threads only');
   assert.deepEqual(esRound.threads.find(t => t.id === t1).replies.map(r => r.body), ['REV-A-REPLY-BEFORE-SHARE: please attach quotations.', 'STATE-REPLY-1: quotations attached to the dossier.']);
-  assert.ok(!esRound.threads.find(t => t.id === t5).resolvedAt && !esRound.threads.find(t => t.id === esSbmc).resolvedAt, 'the shared threads stay open for UBEC to resolve');
+  assert.ok(!esRound.threads.find(t => t.id === t5).resolvedAt, 'the shared thread on a removed line stays open for UBEC to resolve');
+  // Client, 4 December 2026: the SBMC line was accepted and is unchanged, so it is carried forward and its shared thread closes.
+  assert.match(esRound.threads.find(t => t.id === esSbmc).resolvedByName ?? '', /item accepted in submission 2/, 'a shared thread on an item accepted again closes by itself');
   assert.ok(esRound.threads.find(t => t.id === t5).orphaned, 'thread on the deleted line is orphaned');
   assert.ok(!JSON.stringify(esRound).includes('Director thread') && !JSON.stringify(esRound).includes('STATE-INTERNAL'));
   const history = ok(await api('es', `${ubec}&round=${round1}`));
@@ -241,18 +243,21 @@ try {
   assert.ok(!JSON.stringify(history).includes('STATE-REPLY'), 'round 1 history shows the round as it was decided');
   expect(await api('uchair', `${ubec}&round=${round1}`, { parentId: t1, body: 'x' }), 409, /read-only/);
   expect(await cell('uchair', kits, 'amount', 'deleted line'), 400, /no longer in the plan/);
-  step('round 2: UBEC sees the carried shared threads, still open, with the state replies, orphaned rows flagged; round 1 history is read-only and unchanged');
+  step('round 2: UBEC sees the carried shared threads with the state replies (one on an item accepted again closes by itself), orphaned rows flagged; round 1 history is read-only and unchanged');
 
   // Client, 25 November 2026: a resubmission needs no release; the officers who assessed round 1 have it at once.
   expect(await decide('release', { comment: 'Again.' }), 409, /already been forwarded/);
   const revRound = ok(await api('revA', ubec)); assert.equal(revRound.roundId, round2);
   assert.ok(revRound.threads.some(t => t.id === t1 && t.replies.some(r => r.body.startsWith('STATE-REPLY-1'))));
+  // Client, 4 December 2026: t1's item was accepted and carried forward, so its shared thread closed by itself; UBEC may reopen it.
+  assert.ok(revRound.threads.find(t => t.id === t1).resolvedAt, 'closed when its item was accepted again');
+  ok(await api('revA', ubec, { id: t1, action: 'reopen' }, { method: 'PATCH' }));
   ok(await api('revA', ubec, { parentId: t1, body: 'REV-A-ROUND2-INTERNAL: thanks, the quotations look fine.' }), 201);
   ok(await api('revA', ubec, { id: t1, action: 'resolve' }, { method: 'PATCH' }));
   const r2 = ok(await cell('uchair', balls, 'unitCost', 'ROUND2-INTERNAL: approve as is.'), 201).id;
   expect(await api('revA', ubec, { id: t1, action: 'reopen' }, { method: 'PATCH' }), 409, /Another open comment/);
   ok(await api('uchair', ubec, { id: t5, action: 'resolve' }, { method: 'PATCH' })); // UBEC286: its author
-  ok(await api('uchair', ubec, { id: esSbmc, action: 'resolve' }, { method: 'PATCH' }));
+  expect(await api('uchair', ubec, { id: esSbmc, action: 'resolve' }, { method: 'PATCH' }), 409, /already resolved/);
   expect(await api('revS', ubec, { id: t5, action: 'resolve' }, { method: 'PATCH' }), 403, /own unit/);
   step('round 2 officers see the state replies; a reopen that would duplicate an open cell thread is refused (409); UBEC resolves the threads the state answered');
 

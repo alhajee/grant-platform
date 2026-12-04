@@ -6,7 +6,7 @@ import { isOversightDepartment, isUbec, readsOnlyUbec, ubecRoles, type UbecRound
 import { implementedPillars } from '@/lib/beap-pillars';
 import { commentColumns, commentPatchSchema, createCommentSchema, sheetPillar, sheetRows, targetLabel, ubecAbilities } from '@/lib/plan-comments';
 import { readOwnRoundComment, readRoundRoot, readRoundRows, readViewerRounds, roundCellTaken, roundCutoff, roundOpen, toThreads, viewerPillars, type Db } from '@/lib/ubec-comments';
-import { implementationMarkable } from '@/lib/ubec-flow-db';
+import { implementationMarkable, resolvableComments } from '@/lib/ubec-flow-db';
 
 // UBEC review comments (migrations 029, 055). Every UBEC reviewer comments on the components of the round they
 // can see (lib/ubec-flow-db.ts: the BEAP Chair all, Directors and officers every released component, the Oversight
@@ -42,8 +42,10 @@ export async function GET(request: NextRequest) {
       const closed = open ? await observationsRecorded(db, round, { id: user.userId, role: user.role, department: user.department }) : new Set<string>();
       const abilities = Object.fromEntries(implementedPillars.filter(p => pillars.includes(p)).map(p => { const a = { ...ubecAbilities(true, open, user.role), edit: open && !readsOnlyUbec(user.role) && !closed.has(p) }; return [p, own.includes(p) ? a : { ...a, resolveAny: false, reopen: false }]; }));
       const threads = toThreads(rows, user.userId, round.snapshot, { cutoff, withSharing: true });
-      const markable = open ? await implementationMarkable(db, threads.filter(t => !t.resolvedAt).map(t => t.id), { id: user.userId, role: user.role, department: user.department }) : new Set<number>();
-      return NextResponse.json({ threads: threads.map(t => markable.has(t.id) ? { ...t, canMarkImplementation: true } : t), locked: !open, abilities, scope: 'ubec', roundId: round.id }, { headers: noStore });
+      const openIds = threads.filter(t => !t.resolvedAt).map(t => t.id), viewerRef = { id: user.userId, role: user.role, department: user.department };
+      const markable = open ? await implementationMarkable(db, openIds, viewerRef) : new Set<number>();
+      const resolvable = open && !readsOnlyUbec(user.role) ? await resolvableComments(db, openIds, viewerRef) : new Set<number>();
+      return NextResponse.json({ threads: threads.map(t => ({ ...t, ...(markable.has(t.id) ? { canMarkImplementation: true } : {}), ...(resolvable.has(t.id) ? { canResolve: true } : {}) })), locked: !open, abilities, scope: 'ubec', roundId: round.id }, { headers: noStore });
     });
   } catch (cause) { console.error('UBEC comments could not be loaded', cause); return error('Unable to load comments. Please try again.', 503); }
 }
@@ -125,6 +127,13 @@ export async function PATCH(request: NextRequest) {
         if (mine.body !== input.body) await db.query('UPDATE plan_comments SET body=$1, edited_at=NOW() WHERE id=$2', [input.body, mine.id]);
         return NextResponse.json({ id: Number(mine.id), edited: true });
       }
+      if (input.action === 'resolve_all') {
+        // Client, 4 December 2026: close every open comment the viewer may resolve on this round (or one sheet) at once.
+        const roots = (await readRoundRows(db, planId, round, pillars, null)).filter(r => r.parent_id === null && !r.resolved_at && (!input.sheet || r.sheet === input.sheet));
+        const ids = [...await resolvableComments(db, roots.map(r => Number(r.id)), actor)];
+        if (ids.length) await db.query('UPDATE plan_comments SET resolved_at=NOW(), resolved_by_name=$1 WHERE id=ANY($2::bigint[]) AND resolved_at IS NULL', [actor.full_name, ids]);
+        return NextResponse.json({ resolved: ids.length });
+      }
       const root = await readRoundRoot(db, planId, round, pillars, input.id);
       if (!root) return error('Comment not found', 404);
       if (input.action === 'implementation') {
@@ -134,12 +143,15 @@ export async function PATCH(request: NextRequest) {
         await db.query('UPDATE plan_comments SET for_implementation_at=$1, for_implementation_by=$2 WHERE id=$3', input.value ? [new Date(), actor.full_name, root.id] : [null, null, root.id]);
         return NextResponse.json({ id: Number(root.id), forImplementation: input.value });
       }
-      // UBEC149: observers of another unit's component resolve only their own comments and never reopen.
-      if (!own.includes(root.pillar) && (input.action === 'reopen' || root.author_id !== actor.id)) return error('Only the component\'s own unit resolves or reopens its comments. Your observations are for information', 403);
+      const mayResolve = (await resolvableComments(db, [Number(root.id)], actor)).has(Number(root.id));
+      // UBEC149: observers of another unit's component resolve only their own comments (an Oversight Director also their
+      // department's) and never reopen.
+      if (!own.includes(root.pillar) && (input.action === 'reopen' || !mayResolve)) return error('Only the component\'s own unit resolves or reopens its comments. Your observations are for information', 403);
       if (input.action === 'resolve') {
         if (root.resolved_at) return error('This comment is already resolved', 409);
-        // UBEC286 (bug sheet 24): only the person who made the comment resolves it.
-        if (root.author_id !== actor.id) return error('Only the person who made this comment resolves it', 403);
+        // UBEC286 (bug sheet 24): only the person who made the comment resolves it (or, since 4 December 2026, the
+        // Oversight Director of the author's department).
+        if (!mayResolve) return error('Only the person who made this comment resolves it', 403);
         await db.query('UPDATE plan_comments SET resolved_at=NOW(), resolved_by_name=$1 WHERE id=$2', [actor.full_name, root.id]);
       } else {
         if (!root.resolved_at) return error('This comment is already open', 409);

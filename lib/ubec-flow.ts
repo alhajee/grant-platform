@@ -28,7 +28,9 @@ export const validationReportPillars: readonly ImplementedPillar[] = ['infrastru
 export const needsValidationReport = (pillar: ImplementedPillar) => validationReportPillars.includes(pillar);
 export type ItemDecision = { pillar: ImplementedPillar; rowRef: string; decision: ItemDecisionValue; note: string; officerName: string; decidedAt: string;
   /** Client, 25 November 2026: accepted in this earlier submission and unchanged since; locked for the officers. */
-  carriedFrom?: number | null };
+  carriedFrom?: number | null;
+  /** Client, 4 December 2026: carried forward although its implementation strategy (or target group) changed, e.g. "implementation strategy changed". */
+  changedSince?: string };
 export type FlowAbilities = {
   /** UBEC BEAP Chair: release the round, and approve/return it once every component has arrived. */
   release: boolean; decide: boolean;

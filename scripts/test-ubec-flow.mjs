@@ -282,17 +282,41 @@ try {
     assert.equal(ok(await api('ec', statePath)).ratProblem, null);
   }
   await stateStep('subebChair', 'forward', 'sports'); await stateStep('subebChair', 'forward', 'monitoring');
+  // Client, 4 December 2026 (Katsina): the accepted Monitoring item's implementation strategy changes (as after UBEC's
+  // strategy comments). It keeps its acceptance but goes back to its officer to see the change.
+  await db.query("UPDATE activity_plan_lines SET strategy='Market survey' WHERE id=$1", [monitoringLine]);
   await signForUbec(db, path);
   ok(await api('ec', path, { action: 'submit', version: ok(await api('ec', path)).plan.version, comment: 'Revised the equipment specification.' }));
   const second = await view('chair');
-  // Client, 25 November 2026: a resubmission is not released again by the chair. Monitoring (accepted in full, unchanged)
-  // is carried forward to the chair; Sports goes straight back to the officer who assessed it.
+  // Client, 25 November 2026: a resubmission is not released again by the chair. Monitoring (accepted in full, only its
+  // strategy changed) keeps its decision and goes back to its officer; Sports goes straight back to the officer who assessed it.
   assert.equal(second.round.number, 2); assert.equal(second.round.status, 'reviewing'); assert.ok(second.flow.previousDecisions.some(d => d.pillar === 'sports' && d.decision === 'reject'));
   assert.deepEqual(second.flow.corrected, { sports: [String(sportsLine)] }, 'UBEC sees the rejected item as corrected (UBEC195)');
   fails(await act('chair', 'release', { comment: 'Resubmission received.' }), 409, /already been forwarded/);
-  { const monitoring = second.flow.components.find(c => c.pillar === 'monitoring'); assert.equal(monitoring.stage, 'chair', 'accepted and unchanged: carried forward');
-    assert.equal(second.flow.decisions.filter(d => d.pillar === 'monitoring' && d.decision === 'accept').length, 1, 'with its decision');
-    assert.equal(second.flow.decisions.find(d => d.pillar === 'monitoring').carriedFrom, 1, 'marked as accepted in submission 1 (locked)'); }
+  { const monitoring = second.flow.components.find(c => c.pillar === 'monitoring'); assert.equal(monitoring.stage, 'director', 'strategy changed: back to the officer');
+    assert.deepEqual(monitoring.officers.filter(o => !o.removedAt).map(o => o.officerId), [users.offP1]);
+    const kept = second.flow.decisions.find(d => d.pillar === 'monitoring');
+    assert.equal(kept.decision, 'accept', 'but still accepted'); assert.equal(kept.carriedFrom, 1); assert.equal(kept.changedSince, 'implementation strategy changed');
+    // The shared Audit comment on the accepted item closed by itself.
+    const audit = ok(await api('chair', `/api/ubec/comments${q}`)).threads.find(t => t.id === auditComment);
+    assert.ok(audit.resolvedAt, 'the earlier shared comment on an accepted item is closed'); assert.match(audit.resolvedByName, /item accepted in submission 2/); }
+  // The officer may still change it (not locked), then completes; the Director sends it on.
+  ok(await decide('offP1', 'monitoring', monitoringLine, 'accept', 'Strategy change is fine'));
+  ok(await step2('offP1', 'complete_assessment', 'monitoring', { note: 'Checked the new strategy.' }));
+  for (const who of ['audit', 'procurement', 'finance', 'special']) ok(await step2(who, 'observations_done', 'monitoring'));
+  ok(await step2('dpp', 'send_oversight', 'monitoring', { comment: 'Strategy change checked.' }));
+  // Client, 4 December 2026: an Oversight Director resolves their department's open comments at once (others' stay).
+  { const mine = [];
+    for (const columnId of ['unitCost', 'quantity']) mine.push(ok(await api('audit', `/api/ubec/comments${q}`, { sheet: 'sports', rowRef: String(sportsLine), columnId, body: `AUDIT on ${columnId}` }), 201).id);
+    const theirs = ok(await api('offA', `/api/ubec/comments${q}`, { sheet: 'sports', rowRef: String(sportsLine), columnId: 'item', body: 'Officer note' }), 201).id;
+    const auditThreads = ok(await api('audit', `/api/ubec/comments${q}`)).threads;
+    assert.deepEqual(auditThreads.filter(t => t.canResolve).map(t => t.id).sort(), [...mine].sort(), 'the Oversight Director may resolve their own');
+    fails(await api('audit', `/api/ubec/comments${q}`, { id: theirs, action: 'resolve' }, 'PATCH'), 403);
+    assert.deepEqual(ok(await api('audit', `/api/ubec/comments${q}`, { action: 'resolve_all', sheet: 'monitoring' }, 'PATCH')), { resolved: 0 }, 'nothing of theirs on another sheet');
+    assert.deepEqual(ok(await api('audit', `/api/ubec/comments${q}`, { action: 'resolve_all' }, 'PATCH')), { resolved: 2 });
+    const after = ok(await api('chair', `/api/ubec/comments${q}`)).threads;
+    assert.ok(mine.every(id => after.find(t => t.id === id).resolvedAt)); assert.equal(after.find(t => t.id === theirs).resolvedAt, null, 'another person\'s comment stays open');
+    ok(await api('offA', `/api/ubec/comments${q}`, { id: theirs, action: 'resolve' }, 'PATCH')); }
   { const sportsRow = second.flow.components.find(c => c.pillar === 'sports'); assert.equal(sportsRow.stage, 'director');
     assert.deepEqual(sportsRow.officers.filter(o => !o.removedAt).map(o => o.officerId), [users.offA], 'back to the officer who assessed it');
     assert.equal(second.flow.decisions.filter(d => d.pillar === 'sports').length, 0, 'the corrected item is decided again'); }
@@ -327,7 +351,7 @@ try {
   const national = ok(await api('es', '/api/ubec/dashboard')).items.find(i => i.planId === planId);
   assert.equal(national.status, 'approved'); assert.equal(national.budget, 1600); assert.equal(national.components[0].stage, 'chair');
   assert.equal(ok(await api('dpp', '/api/ubec/dashboard')).items.some(i => i.planId === planId), true, 'Physical Planning keeps its carried-forward component');
-  step('resubmission opens round 2 without a release: accepted unchanged components are carried forward, the rest go back to their officers with the previous decisions for reference; the plan is approved once nothing is rejected (concurrent approval 200/409); dashboards follow visibility');
+  step('resubmission opens round 2 without a release: accepted unchanged components are carried forward, an item whose only change is its strategy stays accepted (open to its officer) and closes the shared comments on it, an Oversight Director resolves their comments at once, the rest go back to their officers with the previous decisions for reference; the plan is approved once nothing is rejected (concurrent approval 200/409); dashboards follow visibility');
   console.log(`\nPASS: ${passed} UBEC flow checks.`);
 } finally {
   if (settings) await db.query("UPDATE state_workflow_settings SET beap_chair_submission_mode=$1, ubec_submission_mode=$2 WHERE state_code='GLOBAL'", [settings.beap_chair_submission_mode, settings.ubec_submission_mode]);

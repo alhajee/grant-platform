@@ -105,6 +105,7 @@ export async function PATCH(request: NextRequest) {
     const parsed = commentPatchSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success) return error(parsed.error.issues.find(issue => issue.path[0] === 'body')?.message ?? 'Choose a comment to resolve, reopen or edit');
     const input = parsed.data;
+    if (input.action === 'resolve_all') return error('Resolve observations one at a time');
     return await withOpenRequest(request, async (db, { plan, actor, department }) => {
       if (input.action === 'edit') {
         // UBEC210: the author corrects their own observation while the department is still observing (before sending back).

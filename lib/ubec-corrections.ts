@@ -35,15 +35,65 @@ function stable(value: unknown): unknown {
   return value;
 }
 
-/** Each item of a component by its row ref, as comparable text. Infrastructure items include their school's documents. */
-function itemsOf(snapshot: Snapshot, pillar: ImplementedPillar): Map<string, string> {
-  if (pillar === 'infrastructure') return new Map((snapshot.infrastructure ?? []).map(line => [String(line.id), JSON.stringify(stable({
-    quantity: line.quantity, unit_cost: canonicalMoney(line.unit_cost), input: line.package?.input, total: canonicalMoney(line.package?.total_cost), quarters: line.quarters, start: line.start_date, due: line.due_date,
-    documents: (snapshot.infrastructureDocuments ?? []).filter(d => d.schoolId === line.school.id).map(d => d.id).sort(),
-  }))]));
-  const lines = (pillar === 'sports' ? snapshot.sports : snapshot[pillar]) as unknown as Row[] | undefined;
-  return new Map((lines ?? []).map(line => [String(line.id), JSON.stringify(stable(line))]));
+// Infrastructure costing (bug sheet 16): `notCosted: false` on an item that is costed by default means the same as no
+// value, and the editor started writing it on every save. Only Handwashing Station and Magnetic Board are not costed by
+// default (`notCostedByDefault` in lib/infrastructure-model.ts, not imported: this file loads in Node tests without a bundler).
+const notCostedByDefault = /^(handwashing|magneticBoard)(\b|-)/;
+function canonicalPackage(input: unknown): unknown {
+  const costs = (input as { packageCosts?: Record<string, Row> } | undefined)?.packageCosts;
+  if (!costs) return input;
+  return { ...(input as Row), packageCosts: Object.fromEntries(Object.entries(costs).map(([key, cost]) => [key, cost?.notCosted === false && !notCostedByDefault.test(key) ? Object.fromEntries(Object.entries(cost).filter(([k]) => k !== 'notCosted')) : cost])) };
 }
+
+/** Each item of a component by its row ref, as a comparable object. Infrastructure items include their school's documents. */
+function rawItemsOf(snapshot: Snapshot, pillar: ImplementedPillar): Map<string, Row> {
+  if (pillar === 'infrastructure') return new Map((snapshot.infrastructure ?? []).map(line => [String(line.id), {
+    quantity: line.quantity, unit_cost: canonicalMoney(line.unit_cost), input: canonicalPackage(line.package?.input), total: canonicalMoney(line.package?.total_cost), quarters: line.quarters, start: line.start_date, due: line.due_date,
+    documents: (snapshot.infrastructureDocuments ?? []).filter(d => d.schoolId === line.school.id).map(d => d.id).sort(),
+  } as Row]));
+  const lines = (pillar === 'sports' ? snapshot.sports : snapshot[pillar]) as unknown as Row[] | undefined;
+  return new Map((lines ?? []).map(line => [String(line.id), line]));
+}
+function itemsOf(snapshot: Snapshot, pillar: ImplementedPillar): Map<string, string> {
+  return new Map([...rawItemsOf(snapshot, pillar)].map(([ref, item]) => [ref, JSON.stringify(stable(item))]));
+}
+
+// Client, 4 December 2026 (Katsina's resubmission): an accepted item whose only change is its implementation strategy, or
+// a field that became required after it was accepted and has now been filled in, keeps its acceptance.
+const strategyKeys = new Set(['strategy', 'implementation_approach', 'furnitureStrategy', 'classroomStrategy']);
+const targetKeys = new Set(['target_group', 'targetGroup']);
+export type ItemChange = 'implementation strategy' | 'target group';
+const blank = (value: unknown) => value == null || value === '' || (Array.isArray(value) && !value.length);
+/** `item` without the given keys anywhere in it; target groups are left out only where `before` had none. */
+function without(item: unknown, before: unknown, keys: { strategy: boolean; target: boolean }): unknown {
+  if (Array.isArray(item)) return item.map((v, i) => without(v, Array.isArray(before) ? before[i] : undefined, keys));
+  if (!item || typeof item !== 'object') return item;
+  const prior = before && typeof before === 'object' && !Array.isArray(before) ? before as Row : {};
+  return Object.fromEntries(Object.entries(item as Row).filter(([key]) => !(keys.strategy && strategyKeys.has(key)) && !(keys.target && targetKeys.has(key) && blank(prior[key])))
+    .map(([key, v]) => [key, without(v, prior[key], keys)]));
+}
+const sameWithout = (before: Row, now: Row, keys: { strategy: boolean; target: boolean }) => JSON.stringify(stable(without(before, before, keys))) === JSON.stringify(stable(without(now, before, keys)));
+
+/**
+ * How each item of the resubmission compares with the previous one: 'same', the minor changes that keep an acceptance
+ * (implementation strategy, a newly required target group filled in), or absent when it changed otherwise or is new.
+ */
+export function itemComparison(previous: Snapshot, resubmitted: Snapshot, pillar: ImplementedPillar): Map<string, 'same' | ItemChange[]> {
+  const before = rawItemsOf(previous, pillar), now = rawItemsOf(resubmitted, pillar), result = new Map<string, 'same' | ItemChange[]>();
+  for (const [ref, item] of now) {
+    const old = before.get(ref);
+    if (!old) continue;
+    if (JSON.stringify(stable(old)) === JSON.stringify(stable(item))) { result.set(ref, 'same'); continue; }
+    if (!sameWithout(old, item, { strategy: true, target: true })) continue;
+    const changes: ItemChange[] = [];
+    if (!sameWithout(old, item, { strategy: false, target: true })) changes.push('implementation strategy');
+    if (!sameWithout(old, item, { strategy: true, target: false })) changes.push('target group');
+    result.set(ref, changes.length ? changes : ['implementation strategy']);
+  }
+  return result;
+}
+/** "implementation strategy and target group changed": the note an acceptance carries when its item changed a little. */
+export const changeNote = (changes: readonly ItemChange[]) => `${changes.join(' and ')} changed`;
 
 /** The rejected items still unchanged in the current working plan, per component (removed items are corrected). */
 export function openRejections(returned: Snapshot, current: Snapshot, rejected: readonly RejectedItem[]): Partial<Record<ImplementedPillar, string[]>> {

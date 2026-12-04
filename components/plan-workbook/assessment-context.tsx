@@ -4,7 +4,7 @@ import type { ImplementedPillar } from '@/lib/beap-pillars';
 import type { ItemDecisionValue, ValidationReport } from '@/lib/ubec-flow';
 import type { SheetKey, WorkbookColumn, WorkbookSheet } from './types';
 
-export type RowDecision = { decision: ItemDecisionValue; note: string; officerName: string; /** Accepted in this earlier submission and unchanged: locked for the officers (25 November 2026). */ carriedFrom?: number | null };
+export type RowDecision = { decision: ItemDecisionValue; note: string; officerName: string; /** Accepted in this earlier submission and unchanged: locked for the officers (25 November 2026). */ carriedFrom?: number | null; /** Client, 4 December 2026: carried although this changed, e.g. "implementation strategy changed"; not locked. */ changedSince?: string };
 /**
  * UBEC item assessment inside the workbook (UBEC plan page): each released component's own sheet gets Decision /
  * Decision note columns; the assigned Assessment Officers accept or reject rows from the sheet toolbar or the
@@ -61,7 +61,7 @@ export function useSheetAssessment(sheet: SheetKey): SheetAssessment | null {
   return value && pillar ? { ...value, pillar } : null;
 }
 
-const noteText = (d: RowDecision | undefined) => !d ? '' : d.note ? `${d.note} · ${d.officerName}` : d.officerName;
+const noteText = (d: RowDecision | undefined) => !d ? '' : [d.note, d.officerName, d.changedSince ? `Accepted before, ${d.changedSince} since` : ''].filter(Boolean).join(' · ');
 
 /** Adds the decision columns and values to the assessed component sheets. */
 export function withDecisions(sheets: WorkbookSheet[], assessment: WorkbookAssessment | null): WorkbookSheet[] {

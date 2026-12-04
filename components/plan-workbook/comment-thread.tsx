@@ -73,7 +73,7 @@ export function CommentThread({ controller, thread, target, label, onClose, auto
   const can = controller.abilities(thread?.pillar ?? sheetPillar[target.sheet], thread?.scope);
   const resolved = !!thread?.resolvedAt;
   const mayWrite = thread ? can.reply && !resolved : can.start;
-  const mayResolve = !!thread && !resolved && (can.resolveAny || (thread.mine && can.reply));
+  const mayResolve = !!thread && !resolved && (can.resolveAny || (thread.mine && can.reply) || (!!thread.canResolve && can.reply));
   const mayReopen = !!thread && resolved && can.reopen;
   const mayEdit = (comment: PlanCommentReply) => !!thread && !resolved && !controller.readOnly && !!can.edit && comment.mine && thread.scope === controller.scope;
   async function submit(event?: FormEvent) {

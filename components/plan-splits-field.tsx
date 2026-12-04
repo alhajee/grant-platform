@@ -14,7 +14,8 @@ import { MINOR_PER_KOBO, MONEY_SCALE, minorToNaira } from '@/lib/money';
 /** The amounts the BEAP Chair gives the stored sides (ICT, TLM) when creating a plan; the partner keeps the rest. */
 export type SplitDraft = { ict: string; tlm: string };
 const valid = (value: string) => /^\d{1,13}(\.\d{1,2})?$/.test(value);
-const pct = (part: bigint, whole: bigint) => whole > BigInt(0) ? Math.round(Number(part * BigInt(1000) / whole)) / 10 : 0;
+// A side's share to one decimal, rounded half up (UBEC290: integer division alone cut 39.99…% down to 39.9%).
+const pct = (part: bigint, whole: bigint) => whole > BigInt(0) ? Number((part * BigInt(2000) + whole) / (BigInt(2) * whole)) / 10 : 0;
 
 /** An even split of each shared budget, as a starting point. */
 export function evenSplits(plan: EnvelopePlan): SplitDraft {
@@ -53,7 +54,7 @@ export function PlanSplitsField({ plan, value, onChange, error, disabled }: { pl
               <SplitPercentInput id={`split-${pair.keeper}-pct`} name={sideNames[pair.keeper]} value={pct(keeperK, sharedK)} disabled={disabled} onCommit={typed => setPercent('keeper', typed)} /></div>
             <div className="flex flex-col gap-1"><CurrencyInput id={`split-${side}`} aria-label={`${sideNames[side]} amount (₦)`} value={value[side]} maxIntegerDigits={13} disabled={disabled} onValueChange={next => onChange({ ...value, [side]: next })} />
               <span className="text-xs text-muted-foreground">{sideNames[side]}</span>
-              <SplitPercentInput id={`split-${side}-pct`} name={sideNames[side]} value={pct(amount, sharedK)} disabled={disabled} onCommit={typed => setPercent('stored', typed)} /></div>
+              <SplitPercentInput id={`split-${side}-pct`} name={sideNames[side]} value={Math.round((100 - pct(keeperK, sharedK)) * 10) / 10} disabled={disabled} onCommit={typed => setPercent('stored', typed)} /></div>
           </div>
           {/* UBEC239: either side may take the whole shared budget; the other is then left out of the plan. */}
           <div className="flex flex-wrap items-center gap-2" aria-label={`Quick ${pair.label} splits`}>

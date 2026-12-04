@@ -23,6 +23,8 @@ export type CommentsController = {
   edit: (id: number, body: string) => Promise<boolean>;
   /** Client, 25 November 2026: an Oversight Department keeps its observation for implementation (never holds approval). */
   setImplementation: (id: number, value: boolean) => Promise<boolean>;
+  /** Client, 4 December 2026 (UBEC only): resolve every open comment the viewer may resolve, on the plan or one sheet. */
+  resolveAll: (sheet?: CommentSheet) => Promise<boolean>;
   openCount: (pillar: ImplementedPillar, scope?: CommentScope) => number;
 };
 /** Where the comments live: the state API for the SUBEB review page, the UBEC API (optionally a saved round) for UBEC. */
@@ -82,12 +84,20 @@ export function usePlanComments(planId: number | undefined, enabled: boolean, re
   const setImplementation = useCallback(async (id: number, value: boolean) => {
     const ok = await send(source, 'PATCH', { id, action: 'implementation', value }); if (ok) { await load(); toast.success(value ? 'Marked for implementation · it no longer holds approval' : 'Marked as needed before approval'); } return ok;
   }, [load, source]);
+  const resolveAll = useCallback(async (sheet?: CommentSheet) => {
+    try {
+      const response = await fetch(endpoint(source), { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'resolve_all', ...(sheet ? { sheet } : {}) }) });
+      const result = await response.json().catch(() => ({})) as { error?: string; resolved?: number };
+      if (!response.ok) { toast.error(result.error || 'The comments could not be resolved. Please try again.'); return false; }
+      await load(); toast.success(`${result.resolved ?? 0} ${result.resolved === 1 ? 'comment' : 'comments'} resolved`); return true;
+    } catch { toast.error('You appear to be offline. Nothing was resolved.'); return false; }
+  }, [load, source]);
   const controller = useMemo<CommentsController>(() => ({
-    threads, readOnly: !data || data.locked, loaded: !!data, active, setActive, create, reply, setResolved, edit, setImplementation, scope,
+    threads, readOnly: !data || data.locked, loaded: !!data, active, setActive, create, reply, setResolved, edit, setImplementation, resolveAll, scope,
     abilities: (pillar, of = scope) => !data || data.locked ? none : (of === scope ? data.abilities : data.otherAbilities ?? {})[pillar] ?? none,
     startHint: data?.locked ? 'Comments are read-only for this plan' : scope === 'ubec' ? 'Only the UBEC ES and the reviewers assigned to this component can comment on it' : scope === 'observation' ? 'Only a department asked for observations can comment, until it sends them back' : 'Only the reviewer currently holding this component can start comments',
     openCount: (pillar, of = scope) => threads.filter(t => t.pillar === pillar && !t.resolvedAt && t.scope === of).length,
-  }), [threads, data, active, create, reply, setResolved, edit, setImplementation, scope]);
+  }), [threads, data, active, create, reply, setResolved, edit, setImplementation, resolveAll, scope]);
   return enabled && planId ? controller : null;
 }
 

@@ -112,7 +112,9 @@ export const updateCommentSchema = z.object({ id: z.number().int().positive(), a
 export const editCommentSchema = z.object({ id: z.number().int().positive(), action: z.literal('edit'), body }).strict();
 /** Client, 25 November 2026: an Oversight Department marks its observation for implementation (or needed now). */
 export const implementationCommentSchema = z.object({ id: z.number().int().positive(), action: z.literal('implementation'), value: z.boolean() }).strict();
-export const commentPatchSchema = z.union([updateCommentSchema, editCommentSchema, implementationCommentSchema]);
+/** Client, 4 December 2026: resolve all of one's own open comments (an Oversight Director: their department's) on the plan, or on one sheet. */
+export const resolveAllCommentsSchema = z.object({ action: z.literal('resolve_all'), sheet: z.enum(commentSheets).optional() }).strict();
+export const commentPatchSchema = z.union([updateCommentSchema, editCommentSchema, implementationCommentSchema, resolveAllCommentsSchema]);
 /** UBEC threads the UBEC BEAP Chair ticks in the return dialog (app/api/ubec/review/route.ts). */
 export const shareCommentIdsSchema = z.array(z.number().int().positive()).max(500).refine(ids => new Set(ids).size === ids.length, 'Choose each comment once');
 
@@ -125,6 +127,8 @@ export type PlanCommentThread = PlanCommentReply & {
   sharedAt?: string | null; sharedByName?: string | null; roundNumber?: number;
   /** Client, 25 November 2026: an Oversight Department's observation kept for implementation (never holds approval). */
   forImplementation?: { at: string; by: string }; canMarkImplementation?: boolean;
+  /** UBEC threads: the viewer may resolve it (its author, or the Oversight Director of the author's department). */
+  canResolve?: boolean;
   /** Observation threads only (migration 075): the UBEC department (audit, procurement, finance) that wrote it. */
   department?: string;
 };

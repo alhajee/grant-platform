@@ -111,8 +111,8 @@ export async function readRoundComponents(db: Db, round: Pick<UbecRound, 'id' | 
 }
 
 export async function readDecisions(db: Db, roundId: number): Promise<ItemDecision[]> {
-  return (await db.query<{ pillar: ImplementedPillar; row_ref: string; decision: ItemDecision['decision']; note: string; officer_name: string; decided_at: Date; carried_from: number | null }>('SELECT pillar,row_ref,decision,note,officer_name,decided_at,carried_from FROM ubec_item_decisions WHERE round_id=$1 ORDER BY id', [roundId])).rows
-    .map(d => ({ pillar: d.pillar, rowRef: d.row_ref, decision: d.decision, note: d.note, officerName: d.officer_name, decidedAt: iso(d.decided_at)!, carriedFrom: d.carried_from }));
+  return (await db.query<{ pillar: ImplementedPillar; row_ref: string; decision: ItemDecision['decision']; note: string; officer_name: string; decided_at: Date; carried_from: number | null; changed_since: string }>('SELECT pillar,row_ref,decision,note,officer_name,decided_at,carried_from,changed_since FROM ubec_item_decisions WHERE round_id=$1 ORDER BY id', [roundId])).rows
+    .map(d => ({ pillar: d.pillar, rowRef: d.row_ref, decision: d.decision, note: d.note, officerName: d.officer_name, decidedAt: iso(d.decided_at)!, carriedFrom: d.carried_from, changedSince: d.changed_since || undefined }));
 }
 
 /**
@@ -135,6 +135,18 @@ export async function implementationMarkable(db: Db, ids: readonly number[], vie
   if (!ids.length || ![ubecRoles.oversight, ubecRoles.officer].includes(viewer.role as never) || !viewer.department || !oversightIds.includes(viewer.department as never)) return new Set();
   const rows = (await db.query<{ id: number }>(`SELECT c.id FROM plan_comments c JOIN users u ON u.id=c.author_id WHERE c.id=ANY($1::bigint[]) AND c.parent_id IS NULL
     AND u.role=ANY($2::text[]) AND u.department=$3 AND (c.author_id=$4 OR $5::text=$6::text)`, [ids, [ubecRoles.oversight, ubecRoles.officer], viewer.department, viewer.id, viewer.role, ubecRoles.oversight])).rows;
+  return new Set(rows.map(r => Number(r.id)));
+}
+
+/**
+ * Root UBEC comments among `ids` the viewer may resolve: their own (UBEC286), and an Oversight Director also those of
+ * their department's officers (client, 4 December 2026: one Oversight Director had about 400 to close).
+ */
+export async function resolvableComments(db: Db, ids: readonly number[], viewer: { id: number; role: string; department: string | null }): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  const director = viewer.role === ubecRoles.oversight && !!viewer.department && oversightIds.includes(viewer.department as never);
+  const rows = (await db.query<{ id: number }>(`SELECT c.id FROM plan_comments c LEFT JOIN users u ON u.id=c.author_id WHERE c.id=ANY($1::bigint[]) AND c.parent_id IS NULL
+    AND (c.author_id=$2 OR ($3 AND u.role=ANY($4::text[]) AND u.department=$5))`, [ids, viewer.id, director, [ubecRoles.oversight, ubecRoles.officer], viewer.department])).rows;
   return new Set(rows.map(r => Number(r.id)));
 }
 
