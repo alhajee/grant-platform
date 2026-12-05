@@ -299,7 +299,12 @@ try {
     assert.equal(kept.decision, 'accept', 'but still accepted'); assert.equal(kept.carriedFrom, 1); assert.equal(kept.changedSince, 'implementation strategy changed');
     // The shared Audit comment on the accepted item closed by itself.
     const audit = ok(await api('chair', `/api/ubec/comments${q}`)).threads.find(t => t.id === auditComment);
-    assert.ok(audit.resolvedAt, 'the earlier shared comment on an accepted item is closed'); assert.match(audit.resolvedByName, /item accepted in submission 2/); }
+    assert.ok(audit.resolvedAt, 'the earlier shared comment on an accepted item is closed'); assert.match(audit.resolvedByName, /item accepted in submission 2/);
+    // Its author hears it in the bell ("how will the person who made it know?"), once, worded for them; not in the plan's trail.
+    const bell = ok(await api('audit', '/api/notifications')).notifications.filter(n => n.planId === planId && n.action === 'comments_closed');
+    assert.equal(bell.length, 1); assert.match(bell[0].comment, /^1 comment closed because its item was accepted in submission 2/);
+    assert.equal(await notified('ec', 'comments_closed'), false, 'only the author is told');
+    assert.ok(!second.events.some(e => e.action === 'comments_closed'), 'not in the plan trail'); }
   // The officer may still change it (not locked), then completes; the Director sends it on.
   ok(await decide('offP1', 'monitoring', monitoringLine, 'accept', 'Strategy change is fine'));
   ok(await step2('offP1', 'complete_assessment', 'monitoring', { note: 'Checked the new strategy.' }));

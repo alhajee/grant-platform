@@ -55,7 +55,7 @@ export async function PUT(request: NextRequest) {
       else await db.query(`INSERT INTO ubec_item_decisions(round_id,pillar,row_ref,decision,note,officer_id,officer_name) VALUES($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (round_id,pillar,row_ref) DO UPDATE SET decision=EXCLUDED.decision,note=EXCLUDED.note,officer_id=EXCLUDED.officer_id,officer_name=EXCLUDED.officer_name,decided_at=NOW(),carried_from=NULL,changed_since=''`,
         [round.id, input.pillar, input.rowRef, input.decision, input.note, actor.id, director ? `${actor.full_name} (Director)` : actor.full_name]);
-      if (input.decision === 'accept') await resolveAcceptedThreads(db, round, input.pillar, [input.rowRef]);
+      if (input.decision === 'accept') await resolveAcceptedThreads(db, round, input.pillar, [input.rowRef], actor);
       return NextResponse.json({ rowRef: input.rowRef, decision: input.decision });
     });
   } catch (cause) { console.error('UBEC item decision failed', cause); return error('The decision could not be saved. Please try again.', 503); }

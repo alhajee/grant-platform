@@ -40,7 +40,7 @@ export async function releaseResubmission(db: Db, round: UbecRound, previous: Ub
       ? "INSERT INTO ubec_round_components(round_id,pillar,department,stage,director_comment,director_name,sent_to_oversight_at,arrived_at) VALUES($1,$2,$3,'chair',$4,$5,NOW(),NOW()) RETURNING id"
       : 'INSERT INTO ubec_round_components(round_id,pillar,department) VALUES($1,$2,$3) RETURNING id', allAccepted ? [round.id, pillar, department, note, last!.director_name] : [round.id, pillar, department])).rows[0];
     for (const d of carried) await db.query('INSERT INTO ubec_item_decisions(round_id,pillar,row_ref,decision,note,officer_id,officer_name,carried_from,changed_since) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)', [round.id, pillar, d.row_ref, d.decision, d.note, d.officer_id, d.officer_name, previous.number, changedSince(d.row_ref)]);
-    await resolveAcceptedThreads(db, round, pillar, carried.map(d => d.row_ref));
+    await resolveAcceptedThreads(db, round, pillar, carried.map(d => d.row_ref), actor);
     const toAssess = items.length - carried.length, kept = carried.length - minor;
     const parts = [toAssess ? `${toAssess} ${toAssess === 1 ? 'item' : 'items'} changed or new to assess` : '', minor ? `${minor} accepted ${minor === 1 ? 'item' : 'items'} only changed the implementation strategy or target group and ${minor === 1 ? 'stays' : 'stay'} accepted (check ${minor === 1 ? 'it' : 'them'})` : '', kept ? `${kept} accepted ${kept === 1 ? 'item is' : 'items are'} carried forward` : ''].filter(Boolean);
     const comment = allAccepted ? note : `The SUBEB resubmitted the plan. You assessed submission ${previous.number}: ${parts.join(', ')}`;

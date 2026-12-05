@@ -53,6 +53,8 @@ function ubecWording(item: NotificationItem): Wording {
     case 'default_officers': return { verb: 'Assigned', target: component, suffix: 'to its default Assessment Officers', kind: 'assigned' };
     case 'reassign_officer': return { verb: 'Sent you', target: component, suffix: 'again to assess · only the changed and new items', kind: 'assigned' };
     case 'carry_forward': return { verb: 'Carried', target: component, suffix: 'forward · accepted before and unchanged', kind: 'approved' };
+    // Client, 4 December 2026: the author's comments closed by themselves when their items were accepted (count in the note).
+    case 'comments_closed': { const n = Number(/^(\d+)/.exec(item.comment ?? '')?.[1] ?? 0); return { verb: 'Closed', target: `${n === 1 ? 'your comment' : `${n || 'your'} comments`} on ${item.scope ? component : 'the plan'}`, suffix: n === 1 ? '· its item was accepted' : '· their items were accepted', kind: 'approved' }; }
     case 'complete_assessment': return { verb: 'Completed the assessment of', target: component, suffix: '', kind: 'feedback' };
     case 'reopen_assessment': return { verb: 'Sent back your assessment of', target: component, suffix: '', kind: 'feedback' };
     // Bug sheet 24: "Send to BEAP Chair"; the Oversight Departments still to finish hear it as a reminder.
@@ -73,7 +75,7 @@ export function describeNotification(item: NotificationItem): NotificationMessag
   if (item.source === 'ubec') {
     const state = subebDisplayName(item.stateCode);
     const anchor = componentName(item.scope) ? `#ubec-${item.scope}` : '';
-    return { ...ubecWording(item), actor: item.action === 'submit' ? state : item.actorName, context: `${state} · ${planName(item)}`, href: `/ubec/review?plan=${item.planId}${anchor}` };
+    return { ...ubecWording(item), actor: item.action === 'submit' ? state : item.action === 'comments_closed' ? 'UBEC' : item.actorName, context: `${state} · ${planName(item)}`, href: `/ubec/review?plan=${item.planId}${anchor}` };
   }
   // Observation requests reach the departments asked: the state's own since UBEC168 (/beap/observations); earlier ones
   // reached UBEC Audit, Procurement and Finance and the UBEC BEAP Chair (/ubec/observations).

@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
         snapshot = await withDistributionCoordinates(db, national ? ubecVisibleSnapshot(round.snapshot, pillars) : round.snapshot);
         if (national) flow = await readFlow(db, round, latest, viewer, pillars);
       }
-      const events = round ? (await db.query(`SELECT id,action,actor,comment,created_at,pillar FROM ubec_events WHERE round_id=$1 ${national ? '' : "AND action IN ('submit','return','approve')"} AND (pillar IS NULL OR pillar=ANY($2::text[])) ORDER BY id DESC`, [round.id, pillars])).rows : [];
+      const events = round ? (await db.query(`SELECT id,action,actor,comment,created_at,pillar FROM ubec_events WHERE round_id=$1 AND action<>'comments_closed' ${national ? '' : "AND action IN ('submit','return','approve')"} AND (pillar IS NULL OR pillar=ANY($2::text[])) ORDER BY id DESC`, [round.id, pillars])).rows : [];
       const ubecMode = await readUbecSubmissionMode(db);
       const reviews = user.role === 'Executive Chairman' ? await readPillarReviews(db, plan.id) : [];
       const canSubmit = user.role === 'Executive Chairman' && (!allRounds[0] || allRounds[0].status === 'returned') && (ubecMode === 'reviewed_components' ? statePlanOpen(plan.status) : plan.status === 'awaiting_chairman') && readyForUbecSubmission(ubecMode, reviews, await readPlanSnapshot(db, plan.id), await readReadinessOptions(db))
@@ -177,7 +177,7 @@ export async function POST(request: NextRequest) {
           await db.query('UPDATE ubec_rounds SET status=$1,decision=$2,decided_at=NOW() WHERE id=$3', [input.action === 'approve' ? 'approved' : 'returned', input.comment, round.id]);
           status = 'ubec_approved';
           // UBEC268: the approval letter's reference number is given now, in approval order.
-          if (input.action === 'approve') { await issueApprovalLetter(db, round.id); await resolveAcceptedInRound(db, round); }
+          if (input.action === 'approve') { await issueApprovalLetter(db, round.id); await resolveAcceptedInRound(db, round, user); }
           // A return: components with items UBEC rejected go straight back to Data Entry ("Changes requested"), who
           // correct them and send them up the chain again (UBEC203, the Directors and Data Entry saw the rejections but
           // could not correct them while the components sat with the BEAP Chair); the rest go to the SUBEB BEAP Chair.
