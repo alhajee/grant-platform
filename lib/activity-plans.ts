@@ -40,6 +40,7 @@ export const activityInfo: Partial<Record<ActivityWorkstream, Record<number, str
     3: 'Capacity building of M&E officers on school-based monitoring and evaluation procedures and data entry by UBEC trained facilitators',
     6: 'Conduct of CSM&E for 9 weeks to visit schools by UBEC, SUBEBs and LGEAs for evaluation of 324 schools over 3 terms (108 schools per term)',
     8: 'Follow-up by UBEC, SUBEB and LGEAs for evaluation of 162 schools',
+    12: 'Name the activity. It has no percentage of its own and takes from the Quality Assurance allocation',
   },
   // UBEC227: the client's "Proposed allowable social mobilization activities" (5 November 2026), in the app's British spelling.
   sbmc: {
@@ -80,7 +81,7 @@ export const activityInfo: Partial<Record<ActivityWorkstream, Record<number, str
 /** Per-activity caps as a share of the component envelope, in basis points: Curriculum (UBEC30-32) and Quality Assurance. SBMC monitoring lost its 5% cap (UBEC227). */
 export const activityShareCaps: Partial<Record<ActivityWorkstream, Record<number, number>>> = { curriculum: { 0: 6000, 1: 2000, 2: 1000, 3: 1000 },
   // Quality Assurance (client observations, October 2026); 0 and 1 share one cap (activityShareGroups). Together the
-  // shares come to 100%; 5 and Others are retired (retiredActivities).
+  // shares come to 100%; 5 is retired (retiredActivities). Others (12, UBEC291) has no share: it takes from the QA allocation.
   quality: { 2: 1000, 3: 500, 4: 1600, 6: 800, 7: 300, 8: 400, 9: 400, 10: 100, 11: 100 } };
 /** Activities whose items share one cap, in basis points: Quality Assurance Mobility and office equipment with its maintenance, 48%. */
 export const activityShareGroups: Partial<Record<ActivityWorkstream, readonly { activities: readonly number[]; share: number }[]>> = { quality: [{ activities: [0, 1], share: 4800 }] };
@@ -108,7 +109,7 @@ export const activityHints: Partial<Record<ActivityWorkstream, Record<number, st
  tlm: {
   5: 'English Studies, Mathematics, Basic Science/Technology, Social Studies', 6: 'Story books, supplementary readers, graded readers', 7: 'Teacher guides, lesson and activity resources', 8: 'Charts, posters, diagrams, maps, globes', 9: 'Flashcards, picture, word and alphabet cards', 10: 'Counting blocks, abacus, number cards, geometric shapes, manipulatives', 11: 'Models, specimens, magnifying glasses, simple microscopes', 12: 'Maps, globes, charts, models', 13: 'Models, demonstration materials, practical learning resources', 14: 'Basic computers and learning resources', 15: 'Educational games', 16: 'Blackboards, whiteboards, rulers, protractors, scales', 17: 'Art and craft supplies', 18: 'Radios, tape recorders, CD players', 19: 'Tablets, where justified', 20: 'Overhead projectors', 21: 'Smart interactive boards', 22: 'Must be justified and meet UBEC standards', 3: 'Checking that the TLMs reached the schools and how they are used',
 } };
-export const selectableActivityIndexes = { sbmc: [2,10,0,1,3,4,5,6,7,8,9,11,12,14,15,16], tlm: [5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,2,3,22], monitoring: [0,1,2,3,4,5], gscci: [0,1,2,3,4,5,6,7,8,9], curriculum: [0,1,2,3,4], quality: [0,1,2,3,4,6,7,8,9,10,11], ict: [0,1,2,3,4,5,6,7,8,9], teachers: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18], planning: [0,1,2,3,4,5,6] } as const;
+export const selectableActivityIndexes = { sbmc: [2,10,0,1,3,4,5,6,7,8,9,11,12,14,15,16], tlm: [5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,2,3,22], monitoring: [0,1,2,3,4,5], gscci: [0,1,2,3,4,5,6,7,8,9], curriculum: [0,1,2,3,4], quality: [0,1,2,3,4,6,7,8,9,10,11,12], ict: [0,1,2,3,4,5,6,7,8,9], teachers: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18], planning: [0,1,2,3,4,5,6] } as const;
 /**
  * The "Others (specify)" activity of each component: always the last in its list (TLM's is "Other TLMs"), so earlier
  * indexes keep their meaning. Its lines name their own activity (custom_activity, migration 047); no other line may.

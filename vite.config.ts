@@ -4,6 +4,12 @@ import { readExecutionProfile } from "./scripts/execution-profile.mjs";
 
 const managedLinux = readExecutionProfile() === "managed-linux";
 
+// UBEC296 (client, December 2026: some users only have old computers or phones): build for the oldest browsers that can
+// still run the app. Chrome and Edge 109 are the last versions on Windows 7 and 8, Firefox 115 is the ESR those systems
+// keep, and Safari 15.4 (iOS 15.4) is the first with the cascade layers Tailwind v4's CSS needs. JS syntax and CSS (oklch
+// colours, nesting) are lowered for them; anything older sees the "update your browser" notice (components/old-browser.tsx).
+const legacyTargets = ["chrome109", "edge109", "firefox115", "safari15.4"];
+
 const localBindingConfig = {
   main: "vinext/server/fetch-handler",
   compatibility_flags: ["nodejs_compat"],
@@ -25,6 +31,7 @@ export default defineConfig(async ({ command }) => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
+    build: { target: legacyTargets, cssTarget: legacyTargets },
     server: {
       ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
     },

@@ -376,7 +376,7 @@ export default function SportsPage() {
     {loading ? <div className="preview-loading"><Skeleton className="h-20 w-full" /><Skeleton className="h-32 w-full" /></div> : <>
       {/* UBEC249: the beneficiary schools list the equipment items are shared across. */}
       {hasEquipment && <PheTrainingSchools list="sports" planHref={currentPlanHref} schools={plan.schools} listed={plan.beneficiarySchools ?? []} itemsBySchool={itemsBySchool} disabled={disabled} required onChanged={refreshAllocations} />}
-      <SportsItemsForSchools plan={plan} disabled={disabled} onSaved={refreshAllocations} /><SportsBeneficiaryPreview plan={plan} disabled={disabled} onEdit={edit} onRemove={setRemoveTarget} /></>}
+      <SportsItemsForSchools plan={plan} disabled={disabled} onSaved={refreshAllocations} /><SportsBeneficiaryPreview plan={plan} disabled={disabled} onRemove={setRemoveTarget} /></>}
   </article>}</ScrollArea></section>;
 
   return <div className="portal-shell"><div className="portal-workspace" ref={workspaceRef}>
@@ -384,7 +384,9 @@ export default function SportsPage() {
     <Tabs value={view} onValueChange={(value) => changeView(value as PlanView)} className="sports-workspace">
       <div className="sports-view-tabs"><TabsList><TabsTrigger value="budget" disabled={saving}>Budget</TabsTrigger><TabsTrigger value="allocation" disabled={saving}>Beneficiary schools</TabsTrigger></TabsList></div><Separator />
       <TabsContent value={view} className="workspace-body sports-view-content"><main className="workspace-body sports-main" id="sports">
-        {compact ? <Tabs value={mobileView} onValueChange={setMobileView} className="mobile-workspace"><div className="mobile-tabs"><TabsList className="w-full"><TabsTrigger value="editor"><PencilIcon />Editor</TabsTrigger><TabsTrigger value="preview"><EyeIcon />Preview</TabsTrigger></TabsList></div><Separator /><TabsContent value="editor" className="mobile-pane">{editor}</TabsContent><TabsContent value="preview" className="mobile-pane">{preview}</TabsContent></Tabs> : <ResizablePanelGroup orientation="horizontal" className="workspace-split" id="sports-workspace"><ResizablePanel id="sports-editor" defaultSize="48%" minSize="34%" className="split-panel">{editor}</ResizablePanel><ResizableHandle withHandle aria-label="Resize sports editor and preview" /><ResizablePanel id="sports-preview" defaultSize="52%" minSize="36%" className="split-panel">{preview}</ResizablePanel></ResizablePanelGroup>}
+        {/* UBEC295: Beneficiary schools is one column (the list, Items for schools and what each school gets); the
+            "Give items to a school" form beside it did the same as Allocate and was removed. */}
+        {view === "allocation" ? <div className="sports-allocation-single">{preview}</div> : compact ? <Tabs value={mobileView} onValueChange={setMobileView} className="mobile-workspace"><div className="mobile-tabs"><TabsList className="w-full"><TabsTrigger value="editor"><PencilIcon />Editor</TabsTrigger><TabsTrigger value="preview"><EyeIcon />Preview</TabsTrigger></TabsList></div><Separator /><TabsContent value="editor" className="mobile-pane">{editor}</TabsContent><TabsContent value="preview" className="mobile-pane">{preview}</TabsContent></Tabs> : <ResizablePanelGroup orientation="horizontal" className="workspace-split" id="sports-workspace"><ResizablePanel id="sports-editor" defaultSize="48%" minSize="34%" className="split-panel">{editor}</ResizablePanel><ResizableHandle withHandle aria-label="Resize sports editor and preview" /><ResizablePanel id="sports-preview" defaultSize="52%" minSize="36%" className="split-panel">{preview}</ResizablePanel></ResizablePanelGroup>}
       </main></TabsContent>
     </Tabs>
   </div>

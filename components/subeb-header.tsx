@@ -6,7 +6,6 @@ import { AccountMenu } from './workspace-account-menu';
 import { NotificationBell } from './notifications/notification-bell';
 import type { LocalUser } from '@/lib/local-session';
 import { canManageSchoolRegister, canManageStateUsers } from '@/lib/subeb-access';
-import { observationViewer } from '@/lib/observation-requests';
 
 function subscribe(callback: () => void) {
   window.addEventListener('hashchange', callback);
@@ -19,7 +18,7 @@ function subscribe(callback: () => void) {
 
 type HeaderUser = LocalUser & { canManageSchools?: boolean };
 
-export function SubebHeader({ user, plan = false, users = false, schools = false, procurement = false, observations = false }: { user?: HeaderUser | null; plan?: boolean; users?: boolean; schools?: boolean; procurement?: boolean; observations?: boolean }) {
+export function SubebHeader({ user, plan = false, users = false, schools = false, procurement = false }: { user?: HeaderUser | null; plan?: boolean; users?: boolean; schools?: boolean; procurement?: boolean; observations?: boolean }) {
   const [sessionUser, setSessionUser] = useState<HeaderUser | null>(null);
   useEffect(() => {
     if (user !== undefined) return;
@@ -41,8 +40,8 @@ export function SubebHeader({ user, plan = false, users = false, schools = false
         {canManageSchoolRegister(current?.role, current?.isBeapChair, current?.canManageSchools) && <a href="/schools" aria-current={schools ? 'page' : undefined}>Schools</a>}
         {/* UBEC244: everyone in the state reads the price list; Procurement keeps it. */}
         {current && <a href="/procurement" aria-current={procurement ? 'page' : undefined}>Price list</a>}
-        {/* UBEC168: the state's Audit, Procurement, Finance and Special Programmes answer requests for observations. */}
-        {current && observationViewer(current)?.audience === 'subeb' && <a href="/beap/observations" aria-current={observations ? 'page' : undefined}>Observations</a>}
+        {/* UBEC292: observation requests were retired (UBEC217), so the SUBEB nav has no Observations link. Earlier requests
+            stay reachable from their notifications and the plan page's observations card (/beap/observations). */}
         {canManageStateUsers(current?.role, current?.isBeapChair) && <a href="/users" aria-current={users ? 'page' : undefined}>Users</a>}
       </nav>
     </div>

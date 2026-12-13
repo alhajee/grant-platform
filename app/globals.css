@@ -343,6 +343,10 @@
 .sports-view-content { display: flex; min-height: 0; }
 .sports-main { display: flex; }
 .sports-main > .mobile-workspace { flex: 1; width: 100%; min-width: 0; }
+/* UBEC295: the Beneficiary schools tab is one centred column. */
+.sports-allocation-single { display: flex; flex: 1; width: 100%; min-width: 0; min-height: 0; }
+.sports-allocation-single > .preview-pane { flex: 1; min-width: 0; }
+.sports-allocation-single .sports-preview { max-width: 64rem; margin-inline: auto; }
 .sports-preview { min-height: 100%; }
 .sports-breakdown { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 0; padding-bottom: 28px; border-bottom: 1px solid var(--border); }
 .sports-breakdown dt { color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }

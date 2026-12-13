@@ -21,6 +21,7 @@ import { currentPlanHref } from '@/lib/action-plans';
 import { teacherDocumentHint } from '@/lib/teacher-development';
 import { SchoolFilters, allLevels, allLgas, filterSchools, schoolMatches, type SchoolLevelChoice, type SchoolLgaChoice } from '@/components/school-level-filter';
 import { CollapsibleSchoolPicker } from '@/components/school-picker-collapse';
+import { DistributionListUpload } from '@/components/distribution-list-upload';
 
 // Quality Assurance and ICT pieces of the activity editor (migration 038), kept out of activity-plan-editor.tsx.
 const count = new Intl.NumberFormat('en-NG');
@@ -136,7 +137,7 @@ export function BeneficiaryField({ workstream, draft, disabled, onChange }: { wo
   </Field>;
 }
 
-export function LineSchoolPicker({ workstream, draft, schools, onChange, disabled, onQuantities }: { workstream: ActivityWorkstream; draft: ExtraDraft; schools: DistributionSchool[]; onChange: (schoolIds: number[]) => void; disabled: boolean; onQuantities?: (quantities: Record<string, number>) => void }) {
+export function LineSchoolPicker({ workstream, draft, schools, onChange, disabled, onQuantities, planHref }: { workstream: ActivityWorkstream; draft: ExtraDraft; schools: DistributionSchool[]; onChange: (schoolIds: number[]) => void; disabled: boolean; onQuantities?: (quantities: Record<string, number>) => void; /** Adds a URL path to the current plan; enables the school template and upload (UBEC294). */ planHref?: (path: string) => string }) {
   const [query, setQuery] = useState(''), [level, setLevel] = useState<SchoolLevelChoice>(allLevels), [lga, setLga] = useState<SchoolLgaChoice>(allLgas);
   if (!hasLineSchools(workstream, Number(draft.activity), draft.beneficiary)) return null;
   const allocating = allocatesToSchools(workstream, Number(draft.activity), draft.beneficiary) && !!onQuantities;
@@ -144,7 +145,9 @@ export function LineSchoolPicker({ workstream, draft, schools, onChange, disable
   // Chosen schools first so they stay visible; then the rest of the list.
   const matches = filterSchools(schools, level, lga).filter(s => schoolMatches(s, query)).sort((a, b) => Number(chosen.has(b.id)) - Number(chosen.has(a.id)));
   const toggle = (id: number, on: boolean) => onChange(on ? [...new Set([...draft.schoolIds, id])] : draft.schoolIds.filter(s => s !== id));
-  return <Field><FieldLabel htmlFor="line-school-search">Schools {required}</FieldLabel>
+  return <Field>{/* UBEC294: the school template and upload, as on the distribution lists; uploaded schools are ticked. */}
+    {workstream === 'ict' && planHref && <div className="distribution-upload-row"><DistributionListUpload workstream="ict" planHref={planHref} disabled={disabled} chosen={draft.schoolIds} onAdd={ids => onChange([...new Set([...draft.schoolIds, ...ids])])} /></div>}
+    <FieldLabel htmlFor="line-school-search">Schools {required}</FieldLabel>
     <Input id="line-school-search" type="search" placeholder="Search by school, LGA or DNEMIS code…" value={query} onChange={e => setQuery(e.target.value)} />
     <SchoolFilters schools={schools} level={level} onLevelChange={setLevel} lga={lga} onLgaChange={setLga} disabled={disabled} />
     <FieldDescription>Tick every school this item covers; the quantity follows the schools chosen. Schools come from your School list</FieldDescription>

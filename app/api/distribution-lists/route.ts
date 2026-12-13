@@ -8,7 +8,7 @@ import { canViewComponent } from '@/lib/subeb-access';
 import { notSentYetMessage, readStageVisibility } from '@/lib/stage-visibility';
 import { mayEditPillar, readPillarReviews } from '@/lib/pillar-review';
 import { stateDisplayName } from '@/lib/state-names';
-import { matchUploadRows, uploadListComponent, uploadListNames, uploadListWorkstreams, type UploadListWorkstream, type UploadSchool } from '@/lib/distribution-upload';
+import { itemSchoolLists, matchUploadRows, uploadListComponent, uploadListNames, uploadListWorkstreams, type UploadListWorkstream, type UploadSchool } from '@/lib/distribution-upload';
 import { buildListTemplate, ListUploadError, readListRows } from '@/lib/distribution-upload-xlsx';
 
 // UBEC248: a school list template (DNEMIS code + School name) for the TLM, Curriculum and Greening distribution lists and
@@ -32,15 +32,21 @@ async function context(request: NextRequest, workstream: string | null) {
   return { user, plan, db, workstream: parsed.data as UploadListWorkstream, component };
 }
 
-const listedSchools = (db: ReturnType<typeof getPostgres>, planId: number, workstream: string, stateCode: string) =>
-  db.query<{ id: number; code: string | null; name: string; lga: string }>('SELECT s.id,s.school_code AS code,s.name,s.lga FROM tlm_distribution d JOIN schools s ON s.id=d.school_id WHERE d.plan_id=$1 AND d.workstream=$2 AND s.state_code=$3 ORDER BY s.name', [planId, workstream, stateCode]);
+/** Ids sent by the editor for an item's own schools (UBEC294): "1,2,3", whole numbers only, at most the upload row limit. */
+const idList = (value: unknown) => typeof value === 'string' ? [...new Set(value.split(',').map(Number).filter(n => Number.isSafeInteger(n) && n > 0))].slice(0, 10000) : [];
+
+/** The schools already listed: the plan's list, or for an item's own schools (ICT) the ones the editor has ticked, in this state. */
+const listedSchools = (db: ReturnType<typeof getPostgres>, planId: number, workstream: UploadListWorkstream, stateCode: string, itemSchools: number[] = []) =>
+  itemSchoolLists.includes(workstream)
+    ? db.query<{ id: number; code: string | null; name: string; lga: string }>('SELECT id,school_code AS code,name,lga FROM schools WHERE id=ANY($1::int[]) AND state_code=$2 ORDER BY name', [itemSchools, stateCode])
+    : db.query<{ id: number; code: string | null; name: string; lga: string }>('SELECT s.id,s.school_code AS code,s.name,s.lga FROM tlm_distribution d JOIN schools s ON s.id=d.school_id WHERE d.plan_id=$1 AND d.workstream=$2 AND s.state_code=$3 ORDER BY s.name', [planId, workstream, stateCode]);
 
 export async function GET(request: NextRequest) {
   try {
     const found = await context(request, request.nextUrl.searchParams.get('workstream'));
     if ('problem' in found) return found.problem;
     const { user, plan, db, workstream } = found;
-    const listed = (await listedSchools(db, plan.id, workstream, user.stateCode)).rows;
+    const listed = (await listedSchools(db, plan.id, workstream, user.stateCode, idList(request.nextUrl.searchParams.get('schools')))).rows;
     const title = `${stateDisplayName(user.stateCode)} · ${uploadListNames[workstream]}`;
     const bytes = await buildListTemplate(title, listed);
     const filename = `${uploadListNames[workstream].replace(/[^A-Za-z0-9]+/g, '-')}-template.xlsx`;
@@ -62,20 +68,20 @@ async function uploadedFile(request: NextRequest) {
   if (!/\.xlsx$/i.test(file.name)) throw new ListUploadError('Upload the school list as an Excel (.xlsx) file');
   const bytes = await file.arrayBuffer();
   if (new Uint8Array(bytes.slice(0, 4)).join(',') !== '80,75,3,4') throw new ListUploadError('Upload the school list as an Excel (.xlsx) file');
-  return { bytes, workstream: form.get('workstream') };
+  return { bytes, workstream: form.get('workstream'), schools: form.get('schools') };
 }
 
 export async function POST(request: NextRequest) {
   try {
     if (!isSameRequestOrigin(request)) return error('This action must come from the portal', 403);
-    const { bytes, workstream } = await uploadedFile(request);
+    const { bytes, workstream, schools: itemSchools } = await uploadedFile(request);
     const found = await context(request, typeof workstream === 'string' ? workstream : null);
     if ('problem' in found) return found.problem;
     const { user, plan, db, component } = found;
     if (!mayEditPillar(user.role, user.departments ?? user.department, component, plan.status, await readPillarReviews(db, plan.id))) return error('You cannot change this list at its current stage', 403);
     const rows = await readListRows(bytes);
     const schools = (await db.query<UploadSchool>("SELECT id,name,school_code AS code,lga,level FROM schools WHERE state_code=$1 AND school_code IS NOT NULL AND school_code<>''", [user.stateCode])).rows;
-    const listed = new Set((await listedSchools(db, plan.id, found.workstream, user.stateCode)).rows.map(s => s.id));
+    const listed = new Set((await listedSchools(db, plan.id, found.workstream, user.stateCode, idList(itemSchools))).rows.map(s => s.id));
     return NextResponse.json({ rows: rows.length, ...matchUploadRows(rows, schools, listed) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (cause) {
     if (cause instanceof ListUploadError) return error(cause.message);

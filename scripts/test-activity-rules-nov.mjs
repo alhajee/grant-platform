@@ -53,6 +53,17 @@ const plan = { stateLodgment: '1000000', otherFunding: '0', fundingSources: [], 
 assert.equal(activityBudgetProblem('sbmc', [{ activity: 12, minor: BigInt(900_000_000) }], plan), null, 'no activity cap on SBMC monitoring');
 assert.equal(allocationUseProblem('sbmc', { setup: plan, sbmc: [{ activity: 2, quantity: 1, unit_cost: '50000.00' }, { activity: 12, quantity: 1, unit_cost: '50000.00' }] }), null, 'full use no longer asks for 5% on monitoring');
 
+// UBEC291: Quality Assurance Others (specify) is offered again: no share of its own, it takes from the QA allocation, so
+// once it has items the required shares are ceilings only and full use checks the whole allocation.
+assert.equal(extras.isRetiredActivity('quality', 12), false);
+assert.ok(plans.selectableActivityIndexes.quality.includes(12));
+assert.equal(plans.activityShare('quality', 12), undefined);
+const qaPlan = { ...plan, qualityActivities: [12], fundingPolicy: { shares: { ...plan.fundingPolicy.shares, quality: 1000 } } };
+const qaLine = (activity, cost) => ({ activity, quantity: 1, unit_cost: cost });
+assert.match(allocationUseProblem('quality', { setup: qaPlan, quality: [qaLine(2, '200000.00')] }) ?? '', /must use all of its/, 'without Others every required share is used in full');
+assert.equal(allocationUseProblem('quality', { setup: qaPlan, quality: [qaLine(2, '150000.00'), qaLine(12, '50000.00')] }), null, 'with Others only the whole allocation counts');
+assert.match(allocationUseProblem('quality', { setup: qaPlan, quality: [qaLine(12, '50000.00')] }) ?? '', /Use the whole Quality Assurance allocation/);
+
 // UBEC229: a required proforma invoice on every item that buys goods, whatever the Supporting documents setting.
 for (const [workstream, activities] of Object.entries(priceListActivities).filter(([workstream]) => !['tlm', 'curriculum'].includes(workstream))) for (const activity of activities) {
   const slots = extras.lineDocumentSlots(workstream, activity);

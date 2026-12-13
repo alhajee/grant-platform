@@ -17,7 +17,9 @@ interface DistributionListUploadProps {
   planHref: (path: string) => string;
   disabled: boolean;
   /** Adds the matched schools through the list's usual bulk add (it skips schools already listed). */
-  onAdd: (schoolIds: number[]) => Promise<unknown>;
+  onAdd: (schoolIds: number[]) => Promise<unknown> | void;
+  /** UBEC294: for a list kept on the item being edited (ICT), the schools ticked so far: they prefill the template and count as listed. */
+  chosen?: readonly number[];
 }
 
 const count = new Intl.NumberFormat('en-NG');
@@ -30,7 +32,7 @@ const withParam = (href: string, key: string, value: string) => `${href}${href.i
  * training schools). The upload is checked on the server (the DNEMIS code finds the school; a name that differs from the
  * School list is shown as a check, client 11 November 2026) and shown here before anything is added; nothing is ever removed by an upload.
  */
-export function DistributionListUpload({ workstream, planHref, disabled, onAdd }: DistributionListUploadProps) {
+export function DistributionListUpload({ workstream, planHref, disabled, onAdd, chosen }: DistributionListUploadProps) {
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false), [adding, setAdding] = useState(false), [preview, setPreview] = useState<Preview | null>(null);
   const endpoint = planHref('/api/distribution-lists');
@@ -40,6 +42,7 @@ export function DistributionListUpload({ workstream, planHref, disabled, onAdd }
     try {
       const form = new FormData();
       form.append('workstream', workstream); form.append('file', file);
+      if (chosen) form.append('schools', chosen.join(','));
       const response = await fetch(endpoint, { method: 'POST', body: form });
       const result = await response.json().catch(() => ({})) as Partial<Preview> & { error?: string };
       if (!response.ok || !result.matched) throw new Error(result.error || 'The school list could not be read');
@@ -55,7 +58,7 @@ export function DistributionListUpload({ workstream, planHref, disabled, onAdd }
   }
 
   return <div className="flex flex-wrap items-center gap-2">
-    <Button asChild variant="outline" size="sm" className="rounded-full"><a href={withParam(endpoint, 'workstream', workstream)} download title="An Excel template with DNEMIS code and School name, filled with the schools already listed"><DownloadIcon data-icon="inline-start" />Download template</a></Button>
+    <Button asChild variant="outline" size="sm" className="rounded-full"><a href={chosen?.length ? withParam(withParam(endpoint, 'workstream', workstream), 'schools', chosen.join(',')) : withParam(endpoint, 'workstream', workstream)} download title="An Excel template with DNEMIS code and School name, filled with the schools already listed"><DownloadIcon data-icon="inline-start" />Download template</a></Button>
     <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={disabled || reading} onClick={() => input.current?.click()}>{reading ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}Upload list</Button>
     <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" tabIndex={-1} aria-label={`Upload the ${uploadListNames[workstream]}`} onChange={e => { const file = e.target.files?.[0]; if (file) void read(file); }} />
     <Dialog open={!!preview} onOpenChange={open => { if (!open && !adding) setPreview(null); }}>

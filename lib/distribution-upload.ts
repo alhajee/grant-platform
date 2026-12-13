@@ -2,10 +2,15 @@
 // it (client, 11 November 2026); the name is a check: a name that differs from the School list is shown, and the school is
 // still added by its code. Dependency-free so the unit test can import it.
 
-/** The workstreams whose school lists take a template: the three distribution lists and the PHE training schools. */
-export const uploadListWorkstreams = ['tlm', 'curriculum', 'gscci', 'phe', 'sports'] as const;
+/**
+ * The workstreams whose school lists take a template: the three distribution lists, the PHE training and Sports
+ * beneficiary schools, and (UBEC294) the schools an ICT item chooses, which live on the item, not in a plan list.
+ */
+export const uploadListWorkstreams = ['tlm', 'curriculum', 'gscci', 'phe', 'sports', 'ict'] as const;
 export type UploadListWorkstream = typeof uploadListWorkstreams[number];
-export const uploadListNames: Record<UploadListWorkstream, string> = { tlm: 'TLM distribution list', curriculum: 'Curriculum distribution list', gscci: 'Greening distribution list', phe: 'PHE training schools', sports: 'Sports beneficiary schools' };
+export const uploadListNames: Record<UploadListWorkstream, string> = { tlm: 'TLM distribution list', curriculum: 'Curriculum distribution list', gscci: 'Greening distribution list', phe: 'PHE training schools', sports: 'Sports beneficiary schools', ict: 'ICT item schools' };
+/** Lists kept on the item being edited (no plan list): the template and the preview take the item's chosen schools from the request. */
+export const itemSchoolLists: readonly UploadListWorkstream[] = ['ict'];
 /** The component whose edit rights cover each list. */
 export const uploadListComponent = (workstream: UploadListWorkstream) => workstream === 'phe' ? 'sports' as const : workstream;
 export const maxUploadRows = 10000;

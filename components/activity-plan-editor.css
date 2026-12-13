@@ -50,6 +50,8 @@
 .ict-allocation-summary { flex-wrap:wrap; }
 .ict-allocation-summary > .split-unfunded { display:grid;order:3; }
 .ict-allocation-summary > .split-unfunded span { color:inherit;font-size:inherit; }
+/* UBEC296: on a phone the bar takes its own row instead of being squeezed beside "Set by the BEAP Chair…". */
+.ict-allocation-summary > .split-mini { flex:1 1 220px; }
 .activity-picked-meta > span:last-child { color:var(--muted-foreground);font-size:13px; }
 
 /* Save button explanation and the envelope's remaining amount. */

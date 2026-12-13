@@ -12,6 +12,9 @@ import type { CommentsController } from '@/components/plan-workbook/comments-con
 import { currentPlanHref, planPeriod } from '@/lib/action-plans';
 import { componentSections, subebComponentDepartments, type ImplementedPillar } from '@/lib/beap-pillars';
 import { summarizeSnapshot } from '@/lib/plan-summary';
+import { levelMapping } from '@/lib/level-mapping';
+import { visibleSnapshot } from '@/lib/plan-visibility';
+import { eccdeSharePercent } from '@/lib/eccde-share';
 import { reviewActionLabels, type PlanReview, type ReviewAction } from '@/lib/plan-review';
 import { subebDepartmentName } from '@/lib/subeb-departments';
 
@@ -47,6 +50,21 @@ function recipientOf(action: ReviewAction, pillar: ImplementedPillar | undefined
   return 'Data Entry Staff';
 }
 
+/**
+ * UBEC293 (client: "before Directors and Data Entry Officer proceed to submit kindly remind them about ECCDE 15%
+ * allocation across every component"; a warning is enough): Send to Director and Send to BEAP Chair remind the sender
+ * of the rule the BEAP Chair's send enforces, with this component's ECCDE spending (and the plan's, when they see it).
+ */
+function eccdeReminder(action: ReviewAction, pillar: ImplementedPillar | undefined, data: PlanReview): ConfirmNote | null {
+  if (!pillar || (action !== 'submit' && action !== 'endorse') || !data.eccdeRequired) return null;
+  const required = data.rules?.eccdePercent ?? eccdeSharePercent;
+  const mapping = levelMapping(visibleSnapshot(data.snapshot, [pillar]));
+  const percent = (part: number, whole: number) => whole > 0 ? Math.floor(part * 1000 / whole) / 10 : 0;
+  const own = mapping.total > 0 ? ` ECCDE in this component: ${confirmMoney.format(mapping.eccde)} (${percent(mapping.eccde, mapping.total)}%).` : '';
+  const plan = data.eccdeShare && data.eccdeShare.total > 0 ? ` The plan is at ${data.eccdeShare.percent}% now.` : '';
+  return { kind: 'warning', text: `Remember ECCDE: at least ${required}% of the plan, across every component, must go to ECCDE before the BEAP Chair can send it to the Executive Chairman.${own}${plan}` };
+}
+
 type Confirmation = { title: string; description: string; facts: ConfirmFact[]; notes: ConfirmNote[]; confirm: string };
 
 /** What the confirmation step says: the component(s), amount, recipient and what changes for the sender. */
@@ -76,6 +94,7 @@ function confirmation(action: ReviewAction, pillar: ImplementedPillar | undefine
     title: `Send ${what} to the ${shortRecipient}?`, confirm: `Yes, send to ${shortRecipient}`, facts,
     description: `${pillar ? 'This component' : 'Every listed component'} goes to the ${recipient} for review.`,
     notes: [
+      ...[eccdeReminder(action, pillar, data)].filter((note): note is ConfirmNote => note !== null),
       { kind: 'lock', text: `${lockedFor} while it is with ${returnedBy}, unless it is returned to you.` },
       ...(!pillar ? [{ kind: 'info' as const, text: 'All components travel together as one collated submission' }] : []),
     ],

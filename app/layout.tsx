@@ -5,6 +5,7 @@ import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { SessionKeepalive } from '@/components/session-keepalive';
 import { SessionGuard } from '@/components/session-guard';
 import { StaleBuildReload } from '@/components/stale-build-reload';
+import { OldBrowserNotice } from '@/components/old-browser';
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
+        <OldBrowserNotice />
         <TooltipProvider delayDuration={350} skipDelayDuration={100}>
           <ImpersonationBanner />
           <SessionKeepalive />

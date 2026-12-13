@@ -90,10 +90,11 @@ export const isCompulsory = (workstream: string, activity: number, setup?: Compu
 /**
  * Activities kept only so earlier lines still read: no new lines, and a component with lines on them cannot be sent
  * until they are moved to a listed activity or removed. Quality Assurance follows the client's observations
- * (October 2026) exactly: "Maintenance of E-Quality Assurance platform / M&E" (5) and Others (12) are not in it.
+ * (October 2026) exactly: "Maintenance of E-Quality Assurance platform / M&E" (5) is not in it. QA Others (12) was
+ * retired with it and offered again on 11 December 2026 (UBEC291): no share of its own, it takes from the QA allocation.
  */
 // UBEC227: SBMC "Community-based data collection and reporting" (13) is not in the client's 5 November 2026 document.
-export const retiredActivities: Partial<Record<string, readonly number[]>> = { quality: [5, 12], sbmc: [13] };
+export const retiredActivities: Partial<Record<string, readonly number[]>> = { quality: [5], sbmc: [13] };
 export const isRetiredActivity = (workstream: string, activity: number) => (retiredActivities[workstream] ?? []).includes(activity);
 
 /** Activities whose lines choose schools from the state's School list (at least one per line). */

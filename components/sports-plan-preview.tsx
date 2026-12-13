@@ -1,10 +1,8 @@
 "use client";
 
 import { strategyLabel } from "@/lib/activity-plans";
-import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
-import { useRef } from "react";
+import { Trash2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { EmptySchoolPackageArt } from "@/components/empty-art/infrastructure";
 import { EmptySportsFieldArt } from "@/components/empty-art/sports";
@@ -16,11 +14,6 @@ import { useCollapsed, type PanelMode } from "@/components/line-panel/use-line-p
 
 export type SportsTarget = { entity: "budget"; item: SportsLine } | { entity: "allocation"; item: SportsAllocation };
 type PreviewProps = { plan: SportsPlan; disabled: boolean; onEdit: (target: SportsTarget) => void; onRemove: (target: SportsTarget) => void; editingId?: number };
-
-function RowActions({ label, disabled, onEdit, onRemove }: { label: string; disabled: boolean; onEdit: () => void; onRemove: () => void }) {
-  const editAfterClose = useRef(false);
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" disabled={disabled} aria-label={`Actions for ${label}`}><MoreHorizontalIcon /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" onCloseAutoFocus={(event) => { if (editAfterClose.current) { event.preventDefault(); editAfterClose.current = false; onEdit(); } }}><DropdownMenuGroup><DropdownMenuItem onSelect={() => { editAfterClose.current = true; }}><PencilIcon />Edit line</DropdownMenuItem><DropdownMenuItem variant="destructive" onSelect={onRemove}><Trash2Icon />Remove line</DropdownMenuItem></DropdownMenuGroup></DropdownMenuContent></DropdownMenu>;
-}
 
 type BudgetPreviewProps = {
   plan: SportsPlan;
@@ -87,7 +80,11 @@ export function SportsBudgetPreview({ plan, disabled, selectedSection, selectedT
   </>;
 }
 
-export function SportsBeneficiaryPreview({ plan, disabled, onEdit, onRemove, editingId }: PreviewProps) {
+/**
+ * The equipment each beneficiary school gets, by school. UBEC295: read-only apart from Remove; quantities are changed with
+ * Allocate under Items for schools (the separate "Give items to a school" form was a duplicate and is gone).
+ */
+export function SportsBeneficiaryPreview({ plan, disabled, onRemove }: Pick<PreviewProps, 'plan' | 'disabled' | 'onRemove'>) {
   if (!plan.allocations.length) return <Empty><EmptyHeader><EmptyMedia><EmptySchoolPackageArt label="No beneficiary schools yet" /></EmptyMedia><EmptyTitle>No beneficiary schools yet</EmptyTitle></EmptyHeader></Empty>;
   const schoolIds = [...new Set(plan.allocations.map((allocation) => allocation.schoolId))];
   return <div className="sports-schedules">{schoolIds.map((schoolId) => {
@@ -95,14 +92,14 @@ export function SportsBeneficiaryPreview({ plan, disabled, onEdit, onRemove, edi
     const school = allocations[0];
     return <section key={schoolId} className="sports-table" aria-label={school.name}>
       <div className="sports-school-heading"><h2>{school.name}</h2><p>{school.lga} · {school.level} · {school.location}</p></div>
-      <Table className="table-fixed sports-editable-table" data-view="allocation"><colgroup><col /><col className="quantity-column" /><col className="actions-column" /></colgroup>
+      <Table className="table-fixed" data-view="allocation"><colgroup><col /><col className="quantity-column" /><col className="actions-column" /></colgroup>
         <TableHeader><TableRow><TableHead>Sport / equipment</TableHead><TableHead className="text-right">Qty.</TableHead><TableHead><span className="sr-only">Actions</span></TableHead></TableRow></TableHeader>
         <TableBody>{allocations.map((allocation) => {
           const line = plan.lines.find((item) => item.id === allocation.lineId);
-          return <TableRow key={allocation.id} className="sports-editable-row" tabIndex={0} aria-label={`Edit ${line?.description ?? "equipment"} for ${school.name}`} aria-selected={editingId === allocation.id} data-sports-row-id={`allocation-${allocation.id}`} data-state={editingId === allocation.id ? "selected" : undefined} onClick={() => !disabled && onEdit({ entity: "allocation", item: allocation })} onKeyDown={(event) => { if (!disabled && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onEdit({ entity: "allocation", item: allocation }); } }}>
+          return <TableRow key={allocation.id} data-sports-row-id={`allocation-${allocation.id}`}>
             <TableCell className="school-cell"><div className="school-name">{line?.description}</div><div className="school-location">{line?.activityType}</div></TableCell>
             <TableCell className="quantity-cell text-right tabular-nums">{allocation.quantity.toLocaleString()}</TableCell>
-            <TableCell className="line-actions" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><RowActions label={`${line?.description} — ${school.name}`} disabled={disabled} onEdit={() => onEdit({ entity: "allocation", item: allocation })} onRemove={() => onRemove({ entity: "allocation", item: allocation })} /></TableCell>
+            <TableCell className="line-actions" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><Button variant="ghost" size="icon-sm" disabled={disabled} aria-label={`Remove ${line?.description ?? "equipment"} from ${school.name}`} title="Remove" onClick={() => onRemove({ entity: "allocation", item: allocation })}><Trash2Icon /></Button></TableCell>
           </TableRow>;
         })}</TableBody>
       </Table>

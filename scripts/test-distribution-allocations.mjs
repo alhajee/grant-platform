@@ -48,6 +48,7 @@ try {
   await user('academic', 'Data Entry Staff', ['academic']);
   await user('physical', 'Data Entry Staff', ['physical']);
   await user('academicDirector', 'Director', ['academic']);
+  await user('ict', 'Data Entry Staff', ['ict']);
   planId = (await db.query('INSERT INTO action_plans(state_code,start_year,end_year,state_lodgment,other_funding) VALUES($1,2029,2029,100000,0) RETURNING id', [state])).rows[0].id;
   for (const [name, male, female] of [['QA Alloc School A', 60, 40], ['QA Alloc School B', 150, 150], ['QA Alloc School C', 10, 10]]) schoolIds.push((await db.query("INSERT INTO schools(state_code,name,lga,level,location,enrolment_male,enrolment_female) VALUES($1,$2,'QA LGA','Primary','Rural',$3,$4) RETURNING id", [state, name, male, female])).rows[0].id);
   const [a, b, c] = schoolIds;
@@ -145,6 +146,18 @@ try {
   fails(await api('academic', `/api/distribution-lists?plan=${planId}`, bad), 400, /Excel/);
   ok(await api('academic', url('tlm'), { workstream: 'tlm', entity: 'school', action: 'create', schoolIds: preview.matched.map(m => m.school.id) }));
   assert.deepEqual(ok(await api('academic', url('tlm'))).distribution.map(s => s.id).sort(), [a, b, c].sort());
+  // UBEC294: an ICT item's schools take the same template and upload. They live on the item, so the editor sends the
+  // schools ticked so far: they prefill the template and count as already listed; nothing is saved.
+  const ictTemplate = await api('ict', `/api/distribution-lists?plan=${planId}&workstream=ict&schools=${c},abc,${c}`);
+  assert.equal(ictTemplate.status, 200, JSON.stringify(ictTemplate.data));
+  const ictBook = new ExcelJS.Workbook(); await ictBook.xlsx.load(ictTemplate.bytes);
+  assert.equal(ictBook.getWorksheet('Schools').getCell('A2').text, `QA${tag}2`, 'prefilled with the ticked schools');
+  const ictForm = new FormData(); ictForm.append('workstream', 'ict'); ictForm.append('schools', String(c)); ictForm.append('file', new Blob([await filled.xlsx.writeBuffer()]), 'list.xlsx');
+  const ictPreview = ok(await api('ict', `/api/distribution-lists?plan=${planId}`, ictForm));
+  assert.deepEqual(ictPreview.matched.map(m => m.school.id), [a, b]);
+  assert.deepEqual(ictPreview.listed.map(m => m.school.id), [c]);
+  fails(await api('academic', `/api/distribution-lists?plan=${planId}&workstream=ict`), 403);
+  step('ICT item schools: the template is prefilled with the ticked schools and an upload previews the rest (UBEC294)');
   step('the school list template is prefilled; an upload is matched by DNEMIS code, differing names shown as a check ( unknown codes, repeats, rows without a code, schools already listed) and saves nothing until added (UBEC248)');
   console.log(`\n${passed} distribution allocation checks passed`);
 } finally {

@@ -92,12 +92,12 @@ try {
   fails(await choose('ict', [0]), 403);
   fails(await choose('qa', [2]), 400, /optional activities/);
   fails(await choose('qa', [0, 0]), 400, /once/);
-  // "Maintenance of E-Quality Assurance platform" (5) and Others (12) are not in the client's list any more.
+  // "Maintenance of E-Quality Assurance platform" (5) is not in the client's list any more; Others (12) is optional again (UBEC291).
   fails(await choose('qa', [5]), 400, /optional activities/);
   ok(await choose('qa', [0]));
   assert.deepEqual(ok(await api('qa', url('quality'))).plan.qualityActivities, [0]);
   fails(await api('qa', url('quality'), line('quality', 5, 100)), 400, /valid allowable activity/);
-  fails(await api('qa', url('quality'), line('quality', 12, 100, { customActivity: 'QA extra' })), 400, /valid allowable activity/);
+  fails(await api('qa', url('quality'), line('quality', 12, 100, { customActivity: 'QA extra' })), 400, /not one of the chosen Quality Assurance activities/);
   fails(await api('qa', url('quality'), line('quality', 4, 100)), 400, /not one of the chosen Quality Assurance activities/);
   // Required 35% + Mobility 48% = 83%, so capacity strengthening's 10% becomes 10/83 = 12.05% of ₦40M.
   fails(await api('qa', url('quality'), line('quality', 2, 4819277.12)), 400, /₦4,819,277\.1100 \(12\.05% of the Quality Assurance allocation\)/);
@@ -105,7 +105,13 @@ try {
   // Adding Literacy and Numeracy (16%) shrinks the other caps (10/99 of ₦40M = ₦4,040,404.04), which this item would exceed.
   fails(await choose('qa', [0, 4]), 409, /Capacity strengthening.*would be ₦459,595\.9600 over.*Reduce those items first/);
   ok(await api('qa', url('quality'), { workstream: 'quality', entity: 'line', action: 'delete', id: scaled.id }));
-  ok(await choose('qa', [0, 1, 4, 11]));
+  // UBEC291: Others (specify) is optional, has no share of its own (the others' scaling is unchanged) and needs its name.
+  ok(await choose('qa', [0, 12]));
+  fails(await api('qa', url('quality'), line('quality', 12, 100)), 400, /activity name|Name the activity/i);
+  const others = ok(await api('qa', url('quality'), line('quality', 12, 100, { customActivity: 'QA extra' })));
+  fails(await api('qa', url('quality'), line('quality', 2, 4819277.12)), 400, /12\.05% of the Quality Assurance allocation/);
+  ok(await api('qa', url('quality'), { workstream: 'quality', entity: 'line', action: 'delete', id: others.id }));
+  ok(await choose('qa', [0, 1, 4, 11, 12]));
   step('Quality Assurance: optional activities chosen up front, caps scaled to the chosen set, retired activities refused');
 
   // Others (specify): a typed equipment type is kept as typed.

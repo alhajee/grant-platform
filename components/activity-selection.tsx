@@ -11,7 +11,7 @@ import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSe
 import { Progress } from '@/components/ui/progress';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
-import { activityInfo, activityNames, activityShare, activityTitles, capActivities, type ActivityWorkstream } from '@/lib/activity-plans';
+import { activityInfo, activityNames, activityShare, activityTitles, capActivities, isOtherActivity, type ActivityWorkstream } from '@/lib/activity-plans';
 import { activityCapMinor, componentEnvelopeMinor, type BudgetLine } from '@/lib/activity-budget';
 import { compulsoryActivities } from '@/lib/activity-extras';
 import { chosenActivities, optionalActivities, scaledPercent, shareTotal } from '@/lib/activity-selection';
@@ -100,6 +100,7 @@ export function ActivitySelectionDialog({ workstream, plan, lines, open, onOpenC
           {!isRequired && count > 0 && locked && <FieldDescription className="activity-choice-note"><LockIcon aria-hidden="true" />Has {count} item{count === 1 ? '' : 's'}. Remove {count === 1 ? 'it' : 'them'} to leave this activity out.</FieldDescription>}
           {over > BigInt(0) && <FieldDescription className="activity-choice-over"><TriangleAlertIcon aria-hidden="true" />Its items would be {naira(over)} over with this choice</FieldDescription>}
         </FieldContent>
+        {share === undefined && isOtherActivity(workstream, activity) && <div className="activity-choice-share"><small>No percentage of its own</small></div>}
         {share !== undefined && group[0] !== activity ? <div className="activity-choice-share"><small>Shares the {share / 100}% above</small></div>
         : share !== undefined && <div className="activity-choice-share" aria-label="Share of the allocation">
           <span className="activity-choice-percent" data-off={!on || undefined}>{on ? scaledPercent(share, total) : '—'}</span>

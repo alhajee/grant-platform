@@ -1,7 +1,7 @@
 import { componentEnvelope, infrastructurePoolEnvelope, isSplitMode, toMinor, type EnvelopePlan } from './funding-policy';
 import { formatMinor } from './money-format';
 import { MONEY_SCALE, lineMinor } from './money';
-import { activityNames, activityShareCaps, activityShareGroups, activityTitles, capActivities, isAdvisoryShare, type ActivityWorkstream } from './activity-plans';
+import { activityNames, activityShareCaps, activityShareGroups, activityTitles, capActivities, isAdvisoryShare, isOtherActivity, type ActivityWorkstream } from './activity-plans';
 import { activityCapMinor } from './activity-budget';
 import { isChosen, planSelection } from './activity-selection';
 import { debateMinor, sportsSectionBudgets, subActivityBudget, sportsSubActivities } from './sports';
@@ -33,6 +33,9 @@ const activityWorkstreams = ['sbmc', 'tlm', 'monitoring', 'gscci', 'curriculum',
 /** Each activity share (or shared group) that is not used in full, as a message, or null. Unchosen QA activities have no share. */
 function activitySharesProblem(workstream: ActivityWorkstream, lines: readonly (Costed & { activity: number })[], envelope: bigint, plan: EnvelopePlan): { problem: string | null; caps: number } {
   const selection = planSelection(workstream, plan as { qualityActivities?: readonly number[] | null });
+  // UBEC291: Others has no share and takes from the allocation, so once it has items the shares (which already come to
+  // the whole allocation) cannot all be used in full; they stay ceilings and only the whole allocation must be used.
+  if (lines.some(l => isOtherActivity(workstream, l.activity))) return { problem: null, caps: 0 };
   const firsts = [...Object.keys(activityShareCaps[workstream] ?? {}).map(Number), ...(activityShareGroups[workstream] ?? []).map(g => g.activities[0])];
   let caps = 0;
   for (const activity of firsts) {
